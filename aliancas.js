@@ -600,9 +600,45 @@ function openResumo() {
   el('al-modal-resumo').hidden = false;
 }
 
+/* ── Resumo copiado? (trava do Fechar semana) ─────────────────────────────
+ * Fluxo: insere casos > copia o resumo > envia para o Bruno > fecha a semana.
+ * Guarda neste computador o texto do resumo que foi copiado; se os casos
+ * mudarem depois da cópia, o texto deixa de bater e pede para copiar de novo. */
+const RESUMO_COPIADO_KEY = 'sp.aliancas.resumoCopiado';
+function resumoAtual() { return resumoTexto(casos, ''); }
+function resumoJaCopiado() {
+  try { return localStorage.getItem(RESUMO_COPIADO_KEY) === resumoAtual(); } catch (_) { return false; }
+}
+function marcarResumoCopiado(on = true) {
+  try {
+    if (on) localStorage.setItem(RESUMO_COPIADO_KEY, resumoAtual());
+    else localStorage.removeItem(RESUMO_COPIADO_KEY);
+  } catch (_) { /* sem localStorage: a trava pede a cópia toda vez */ }
+}
+async function copiarResumo() {
+  const txt = resumoTexto(casos, `Resumo de alianças — ${new Date().toLocaleDateString('pt-BR')}`);
+  try {
+    await navigator.clipboard.writeText(txt);
+  } catch (_) {
+    await uiAlert('Copie o resumo', txt); // sem acesso à área de transferência: mostra para copiar à mão
+  }
+  marcarResumoCopiado();
+}
+
 /* ── Fechar semana ─────────────────────────────────────────────────────── */
 async function fecharSemana() {
   if (!casos.length) { setStatus('Não há casos para arquivar.', 'error'); return; }
+  if (!resumoJaCopiado()) {
+    const copiar = await uiDialog({
+      title: 'Copie o resumo antes de fechar',
+      body: 'O resumo desta semana ainda não foi copiado (ou os casos mudaram depois da cópia). Copie, envie para o Bruno e só depois feche a semana.',
+      confirmLabel: 'Copiar resumo'
+    });
+    if (!copiar) return;
+    await copiarResumo();
+    setStatus('Resumo copiado. Envie para o Bruno e depois clique em Fechar semana.');
+    return;
+  }
   const hoje = new Date().toLocaleDateString('pt-BR');
   const padrao = `Semana de ${hoje}`;
   let label = await uiDialog({ title: `Fechar a semana (${casos.length} caso${casos.length === 1 ? '' : 's'})`, body: 'Os casos vão para o Histórico com este nome:', input: padrao, confirmLabel: 'Fechar semana' });
@@ -618,6 +654,7 @@ async function fecharSemana() {
       headers: { Prefer: 'return=minimal' },
       body: JSON.stringify({ is_archived: true, archived_at: nowIso, batch_label: label, updated_at: nowIso })
     });
+    marcarResumoCopiado(false);
     await loadCasos();
     renderCasos();
     setStatus(`Semana "${label}" arquivada. Consulte no Histórico.`, 'success');
@@ -1339,12 +1376,9 @@ function wireEvents() {
   el('al-regra-cancel').addEventListener('click', resetRegraForm);
 
   el('al-resumo-copy').addEventListener('click', async () => {
-    const txt = resumoTexto(casos, `Resumo de alianças — ${new Date().toLocaleDateString('pt-BR')}`);
-    try {
-      await navigator.clipboard.writeText(txt);
-      el('al-resumo-copy').textContent = 'Copiado!';
-      setTimeout(() => { el('al-resumo-copy').textContent = 'Copiar resumo'; }, 1800);
-    } catch (_) { uiAlert('Copie o resumo', txt); }
+    await copiarResumo();
+    el('al-resumo-copy').textContent = 'Copiado!';
+    setTimeout(() => { el('al-resumo-copy').textContent = 'Copiar resumo'; }, 1800);
   });
 
   // fechar modais
