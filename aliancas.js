@@ -913,15 +913,6 @@ const PORTAL_MAPA_SELETORES = {
   regravacao: ['Regravação']
 };
 const PORTAL_SEM_DEFEITO = 'Sem defeito'; // troca de aro/modelo sem "Defeito" marcado
-const PORTAL_STATUS = {
-  rascunho: { t: 'Rascunho', k: 'done' },
-  enviada: { t: 'A conferir', k: 'info' },
-  recebida: { t: 'Recebida', k: 'warn' },
-  concluida: { t: 'Finalizada', k: 'ok' }, // legado: concluída antes de juntar com a devolução
-  devolvida: { t: 'Finalizada', k: 'ok' },  // concluída e enviada de volta à cliente
-  cancelada: { t: 'Cancelada', k: 'done' }
-};
-const PORTAL_CODIGO_RE = /TR-\d{4,}(?:-\d{2,})?/i;
 
 let portal = { disponivel: false, erro: '', clientes: [], lotes: [], itens: [] };
 let portalModal = null; // { tipo: 'lote'|'item', id }
@@ -948,54 +939,99 @@ const portalLote = (id) => portal.lotes.find((l) => l.id === id);
 const portalItem = (id) => portal.itens.find((i) => i.id === id);
 const portalOrdenarTipos = (tipos) => [...(tipos || [])].sort((a, b) => PORTAL_ORDEM.indexOf(a) - PORTAL_ORDEM.indexOf(b));
 const portalAliancas = (itens) => itens.reduce((s, i) => s + Math.max(1, (i.aneis || []).length), 0);
-function portalPill(status) {
-  const s = PORTAL_STATUS[status] || { t: status, k: 'done' };
-  return `<span class="al-pill al-pill--${s.k}">${esc(s.t)}</span>`;
+// As 4 etapas que a equipe vê (o banco continua com enviada/recebida/devolvida + recebido_em do pacote)
+const PORTAL_ETAPAS = [
+  { k: 'caminho', nome: 'A caminho', desc: 'A cliente fechou o pacote; ainda não chegou' },
+  { k: 'conferir', nome: 'Conferir', desc: 'Chegou: confira com o canhoto' },
+  { k: 'servico', nome: 'Em serviço', desc: 'Conferida: fazer a troca ou gravação' },
+  { k: 'final', nome: 'Devolvida', desc: 'Pronta e enviada de volta' }
+];
+const PORTAL_ACAO = { caminho: 'Aguardando', conferir: 'Conferir', servico: 'Finalizar', final: 'Ver' };
+let portalFiltro = null; // etapa escolhida na barra (null = todas)
+
+const portalEt = (k) => PORTAL_ETAPAS.find((e) => e.k === k);
+function portalEtapa(i) {
+  if (['devolvida', 'concluida', 'cancelada'].includes(i.status)) return 'final';
+  if (i.status === 'recebida') return 'servico';
+  return portalLote(i.lote_id)?.recebido_em ? 'conferir' : 'caminho';
 }
-function portalVersaoAviso(i) {
-  if (i.impressa_versao == null) return '<span class="al-pill al-pill--warn">Canhoto não impresso</span>';
-  if (i.impressa_versao !== i.versao) return '<span class="al-pill al-pill--warn">Alterada depois de impressa · o papel pode estar desatualizado</span>';
+const portalSt = (k, txt) => `<span class="al-pst"><span class="al-pdot al-pdot--${k}"></span>${esc(txt ?? portalEt(k).nome)}</span>`;
+// Código com o "TR-" apagado (a busca aceita só os números)
+const portalCod = (c) => `<span class="al-pcod"><span class="al-pcod__tr">TR-</span>${esc(String(c || '').replace(/^TR-/i, ''))}</span>`;
+function portalOQue(i) {
+  const tipos = portalOrdenarTipos(i.tipos).map((k) => PORTAL_TIPOS[k]).join(' + ');
+  let det = '';
+  if ((i.tipos || []).includes('troca_aro')) {
+    det = (i.aneis || []).filter((a) => a.aro_novo != null && a.aro_novo !== a.aro_atual)
+      .map((a) => `${a.identificacao === 'masculina' ? 'M' : 'F'} ${a.aro_atual}→${a.aro_novo}`).join(', ');
+  }
+  if ((i.tipos || []).includes('troca_modelo') && i.modelo_novo) det = `${i.modelo_atual} → ${i.modelo_novo}`;
+  return `${i.peca === 'par' ? 'Par' : 'Avulsa'} · ${tipos}${det ? ` (${det})` : ''}`;
+}
+function portalAlerta(i) {
+  const e = portalEtapa(i);
+  if (e !== 'conferir' && e !== 'caminho') return '';
+  if (i.impressa_versao == null) return 'Canhoto ainda não impresso';
+  if (i.impressa_versao !== i.versao) return 'Mudou depois de impressa — o papel está desatualizado';
   return '';
 }
-function portalPluralStatus(st, n) {
-  const t = (PORTAL_STATUS[st]?.t || st).toLowerCase();
-  return `${n} ${n > 1 && !t.startsWith('a ') ? t + 's' : t}`;
+// "42" = pacote TR-0042; "42-2", "42 2", "42.2" ou "004202" = troca TR-0042-02; o link do QR também serve
+function portalLerCodigo(txt) {
+  const nums = String(txt || '').match(/\d+/g);
+  if (!nums) return null;
+  if (nums.length >= 2) return { pac: Number(nums[0]), n: Number(nums[1]) };
+  const s = nums[0];
+  if (s.length >= 5) return { pac: Number(s.slice(0, -2)), n: Number(s.slice(-2)) };
+  return { pac: Number(s), n: null };
 }
 
 function portalAtualizarAba() {
   const nome = portal.clientes.length === 1 ? portal.clientes[0].nome : '';
-  el('al-tab-portal-label').textContent = nome ? `Portal · ${nome}` : 'Portal';
-  const pend = portal.itens.filter((i) => i.status === 'enviada').length;
+  el('al-tab-portal-label').textContent = nome ? `Trocas da ${nome}` : 'Portal de trocas';
+  const t = el('al-portal-titulo');
+  if (t) t.textContent = nome ? `Pacotes da ${nome}` : 'Pacotes do portal';
+  const pend = portal.itens.filter((i) => {
+    const e = portalEtapa(i);
+    return portalLote(i.lote_id)?.status === 'enviado' && (e === 'conferir' || e === 'servico');
+  }).length;
   const c = el('al-portal-count');
   c.textContent = String(pend);
   c.hidden = !pend;
 }
 
-function portalBarra(itens) {
-  const ordem = ['devolvida', 'recebida', 'enviada'];
-  const n = itens.length || 1;
-  const cont = {};
-  itens.forEach((i) => { const st = i.status === 'concluida' ? 'devolvida' : i.status; cont[st] = (cont[st] || 0) + 1; });
-  const bar = ordem.filter((s) => cont[s]).map((s) => `<span class="al-pbar__s al-pbar__s--${PORTAL_STATUS[s].k}" style="width:${(cont[s] / n) * 100}%"></span>`).join('');
-  const leg = ordem.filter((s) => cont[s]).map((s) => portalPluralStatus(s, cont[s])).join(' · ');
-  return `<div class="al-pbar" aria-hidden="true">${bar}</div><div class="al-card__meta">${esc(leg)}</div>`;
-}
-
-function portalLoteCard(l) {
-  const itens = portalItensDo(l.id);
-  const recebido = l.recebido_em
-    ? `<span class="al-badge">Chegou ${fmtDate(l.recebido_em)}</span>`
-    : (l.status === 'enviado' ? '<span class="al-pill al-pill--info">A caminho</span>' : '');
+function portalPacoteHTML(l, ignoraFiltro) {
+  let itens = portalItensDo(l.id);
+  const total = itens.length;
+  const nAl = portalAliancas(itens);
+  const prontas = itens.filter((i) => portalEtapa(i) === 'final').length;
+  if (portalFiltro && !ignoraFiltro) itens = itens.filter((i) => portalEtapa(i) === portalFiltro);
+  if (!itens.length) return '';
+  const fim = l.status === 'devolvido';
+  const estado = fim ? portalSt('final', 'Finalizado')
+    : l.recebido_em ? `<span class="al-pprog"><span class="al-pprog__bar"><i style="width:${total ? (prontas / total) * 100 : 0}%"></i></span>${prontas} de ${total} devolvidas</span>`
+    : portalSt('caminho', 'A caminho');
+  const varias = portal.clientes.length > 1;
   return `
-    <article class="al-card al-plote">
-      <div class="al-card__top">
-        <span class="al-mono al-plote__cod">${esc(l.codigo)}</span>
-        <span class="al-grow"></span>${recebido}
+    <section class="al-ppac" id="al-pac-${l.id}">
+      <div class="al-ppac__head">
+        ${portalCod(l.codigo)}
+        <span class="al-ppac__meta">${varias ? `${esc(portalCliente(l.cliente_id))} · ` : ''}fechado ${fmtDate(l.fechado_em)}${l.recebido_em ? ` · chegou ${fmtDate(l.recebido_em)}` : ''} · ${total} troca${total === 1 ? '' : 's'} · ${nAl} aliança${nAl === 1 ? '' : 's'}</span>
+        <span class="al-grow"></span>${estado}
       </div>
-      <div class="al-card__meta">${esc(portalCliente(l.cliente_id))} · fechado ${fmtDate(l.fechado_em)} · ${itens.length} troca${itens.length === 1 ? '' : 's'} · ${portalAliancas(itens)} aliança${portalAliancas(itens) === 1 ? '' : 's'}</div>
-      ${portalBarra(itens)}
-      <div class="al-card__foot"><span class="al-grow"></span><button class="al-btn al-btn--sm" data-portal-act="abrir-lote" data-id="${l.id}">Abrir pacote</button></div>
-    </article>`;
+      ${!l.recebido_em && l.status === 'enviado' ? `<div class="al-ppac__aviso"><span>Quando o pacote chegar, marque aqui para liberar a conferência.</span><span class="al-grow"></span><button class="al-btn al-btn--sm" type="button" data-portal-act="lote-recebido" data-id="${l.id}">Pacote chegou</button></div>` : ''}
+      <div class="al-pcols"><span>Canhoto</span><span>Pedido</span><span>O que pediu</span><span>Etapa</span><span></span></div>
+      ${itens.map((i) => {
+        const e = portalEtapa(i);
+        const al = portalAlerta(i);
+        return `<div class="al-ptrow" role="button" tabindex="0" data-portal-act="abrir-item" data-id="${i.id}" data-codigo="${esc(i.codigo)}">
+          ${portalCod(i.codigo)}
+          <span class="al-ptrow__main"><span class="al-ptrow__ref">${esc(i.referencia || 'Sem referência')}</span>${al ? `<span class="al-ptrow__alerta">${esc(al)}</span>` : ''}</span>
+          <span class="al-ptrow__what" title="${esc(portalOQue(i))}">${esc(portalOQue(i))}</span>
+          ${portalSt(e)}
+          <span class="al-ptrow__go${e === 'final' || e === 'caminho' ? ' is-quiet' : ''}">${PORTAL_ACAO[e]} →</span>
+        </div>`;
+      }).join('')}
+    </section>`;
 }
 
 function renderPortal() {
@@ -1008,52 +1044,41 @@ function renderPortal() {
     return;
   }
   const ativos = portal.lotes.filter((l) => l.status === 'enviado');
-  const devolvidos = portal.lotes.filter((l) => l.status === 'devolvido');
+  const fim = portal.lotes.filter((l) => l.status === 'devolvido');
+  const cont = Object.fromEntries(PORTAL_ETAPAS.map((e) => [e.k, 0]));
+  ativos.forEach((l) => portalItensDo(l.id).forEach((i) => { cont[portalEtapa(i)] += 1; }));
+  const abertoFim = wrap.querySelector('#al-pfim')?.open;
+  const blocos = ativos.map((l) => portalPacoteHTML(l)).filter(Boolean);
   wrap.innerHTML = `
-    <section class="al-psec">
-      <h3 class="al-psec__t">Pacotes em andamento <span class="al-count">${ativos.length}</span></h3>
-      ${ativos.length ? `<div class="al-cards">${ativos.map(portalLoteCard).join('')}</div>`
-        : '<div class="al-empty"><p>Nenhum pacote em andamento. Quando a cliente fechar um pacote, ele aparece aqui.</p></div>'}
-    </section>
-    ${devolvidos.length ? `<details class="al-psec al-psec--dev"><summary class="al-psec__t">Finalizados <span class="al-count">${devolvidos.length}</span></summary>
-      <div class="al-cards">${devolvidos.map(portalLoteCard).join('')}</div></details>` : ''}`;
+    <div class="al-pflow" role="group" aria-label="Etapas das trocas">${PORTAL_ETAPAS.map((e) => `
+      <button type="button" class="al-pstep${portalFiltro === e.k ? ' is-on' : ''}" data-portal-filtro="${e.k}" aria-pressed="${portalFiltro === e.k}" title="Mostrar só: ${e.nome}">
+        <span class="al-pstep__top"><span class="al-pdot al-pdot--${e.k}"></span><span class="al-pstep__nome">${e.nome}</span>
+          <span class="al-pstep__qtd${cont[e.k] ? '' : ' is-zero'}">${cont[e.k]}</span></span>
+        <span class="al-pstep__desc">${e.desc}</span>
+      </button>`).join('')}</div>
+    ${portalFiltro ? `<div class="al-pfiltro">Mostrando só ${portalSt(portalFiltro)} <button class="al-link" type="button" data-portal-filtro="">Mostrar todas</button></div>` : ''}
+    ${blocos.length ? blocos.join('') : `<div class="al-empty"><p>${portalFiltro ? 'Nenhuma troca nesta etapa.' : 'Nenhum pacote em andamento. Quando a cliente fechar um pacote, ele aparece aqui.'}</p></div>`}
+    ${fim.length ? `<details class="al-pfim" id="al-pfim"${abertoFim ? ' open' : ''}><summary>Pacotes finalizados (${fim.length})</summary>
+      ${fim.map((l) => portalPacoteHTML(l, true)).join('')}</details>` : ''}`;
 }
 
-/* Modal do pacote */
+// Mostra um pacote na lista (busca pelo número ou o link "Pacote" no painel)
 function portalAbrirLote(id) {
   const l = portalLote(id);
   if (!l) return;
-  portalModal = { tipo: 'lote', id };
-  const itens = portalItensDo(id);
-  el('al-portal-modal-title').textContent = `Pacote ${l.codigo}`;
-  el('al-portal-modal-body').innerHTML = `
-    <div class="al-pmeta">
-      <span>${esc(portalCliente(l.cliente_id))}</span>
-      <span>Fechado ${fmtDate(l.fechado_em)}</span>
-      <span>${l.recebido_em ? `Chegou ${fmtDate(l.recebido_em)}` : 'Ainda não chegou'}</span>
-      <span>${itens.length} troca${itens.length === 1 ? '' : 's'} · ${portalAliancas(itens)} alianças</span>
-    </div>
-    ${portalBarra(itens)}
-    <div class="al-pacoes">
-      ${!l.recebido_em && l.status === 'enviado' ? `<button class="al-btn al-btn--primary" data-portal-act="lote-recebido" data-id="${l.id}">Marcar pacote como recebido</button>` : ''}
-      <span class="al-hint">Abra cada troca para conferir e finalizar. O pacote fecha sozinho quando todas estiverem finalizadas.</span>
-    </div>
-    <div class="al-plist">
-      ${itens.map((i) => `
-        <div class="al-prow">
-          <span class="al-mono">${esc(i.codigo)}</span>
-          <span class="al-prow__main">
-            <span class="al-prow__ref">${esc(i.referencia || 'Sem referência')}</span>
-            <span class="al-card__meta">${i.peca === 'par' ? 'Par' : 'Avulsa'} · ${portalOrdenarTipos(i.tipos).map((k) => PORTAL_TIPOS[k]).join(', ')}</span>
-          </span>
-          <span class="al-prow__pills">${portalPill(i.status)}${i.status === 'enviada' ? portalVersaoAviso(i) : ''}</span>
-          <button class="al-btn al-btn--sm" data-portal-act="abrir-item" data-id="${i.id}">${i.status === 'enviada' ? 'Conferir' : 'Abrir'}</button>
-        </div>`).join('')}
-    </div>`;
-  el('al-modal-portal').hidden = false;
+  closeModals();
+  if (currentView !== 'portal') switchView('portal');
+  portalFiltro = null;
+  renderPortal();
+  if (l.status === 'devolvido') { const d = el('al-pfim'); if (d) d.open = true; }
+  const box = el(`al-pac-${id}`);
+  if (!box) return;
+  box.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  box.classList.add('is-destaque');
+  setTimeout(() => box.classList.remove('is-destaque'), 1800);
 }
 
-/* Modal da troca: conferir e finalizar */
+/* Painel lateral da troca: conferir e finalizar */
 function portalTextoGravacao(g) {
   const txt = g.texto || '';
   if (!txt) return '<span class="al-hint">(desenho do anexo)</span>';
@@ -1061,28 +1086,28 @@ function portalTextoGravacao(g) {
 }
 function portalAneisHTML(i) {
   const temGrav = (i.tipos || []).some((k) => k === 'nova_gravacao' || k === 'regravacao');
-  return `<table class="al-ptab"><thead><tr><th>Aliança</th><th>Aro</th><th>Gravação</th></tr></thead><tbody>${(i.aneis || []).map((a, ai) => {
-    const nome = a.identificacao === 'masculina' ? 'Masculina' : 'Feminina';
-    const trocaAro = (i.tipos || []).includes('troca_aro');
-    const aro = a.aro_atual == null ? '?' : (trocaAro && a.aro_novo != null
-      ? (a.aro_novo === a.aro_atual ? `${a.aro_atual} (mantém)` : `<b>${a.aro_atual} → ${a.aro_novo}</b>`)
-      : `${a.aro_atual}`);
-    const gravs = temGrav && (a.gravacoes || []).length
-      ? a.gravacoes.map((g, gi) => `
-          <div class="al-pgv">
-            <div class="al-pgv__top"><span class="al-badge">${g.local === 'externa' ? 'Externa' : 'Interna'}</span>
-              ${g.texto ? `<button class="al-link" data-portal-act="copiar" data-a="${ai}" data-g="${gi}">Copiar texto</button>` : ''}</div>
-            ${portalTextoGravacao(g)}
-            <div class="al-card__meta">Fonte: <b class="${(g.fonte || 'Arial') !== 'Arial' ? 'al-pdest' : ''}">${esc(g.texto ? (g.fonte || 'Arial') : '—')}</b></div>
-            ${(g.anexos || []).length ? `<div class="al-panexos">${g.anexos.map((x) => `
-              <a class="al-panexo" data-path="${esc(x.path)}" href="#" title="Baixar ${esc(x.nome)}">
-                <span class="al-panexo__th" data-thumb="${esc(x.path)}" data-tipo="${esc(x.tipo || '')}">${String(x.tipo || '').startsWith('image/') ? '' : 'PDF'}</span>
-                <span class="al-panexo__nm">${esc(x.nome)}</span>
-              </a>`).join('')}</div>` : ''}
-          </div>`).join('')
-      : '<span class="al-hint">sem gravação</span>';
-    return `<tr><td><b>${nome}</b>${a.pedra ? '<br><span class="al-pill al-pill--warn">com pedra</span>' : ''}</td><td>${aro}</td><td>${gravs}</td></tr>`;
-  }).join('')}</tbody></table>`;
+  const trocaAro = (i.tipos || []).includes('troca_aro');
+  return `<div class="al-pring al-pring--h"><span>Aliança</span><span>Aro</span><span>Gravação</span></div>
+    ${(i.aneis || []).map((a, ai) => {
+      const nome = a.identificacao === 'masculina' ? 'Masculina' : 'Feminina';
+      const aro = a.aro_atual == null ? '?' : (trocaAro && a.aro_novo != null
+        ? (a.aro_novo === a.aro_atual ? `${a.aro_atual} <span class="al-hint">(mantém)</span>` : `${a.aro_atual} → <b>${a.aro_novo}</b>`)
+        : `${a.aro_atual}`);
+      const gravs = temGrav && (a.gravacoes || []).length
+        ? a.gravacoes.map((g, gi) => `
+            <div class="al-pgv">
+              ${portalTextoGravacao(g)}
+              <span class="al-pgv__meta">${g.local === 'externa' ? 'Externa' : 'Interna'}${g.texto ? ` · <span class="${(g.fonte || 'Arial') !== 'Arial' ? 'al-pdest' : ''}">${esc(g.fonte || 'Arial')}</span>` : ''}
+                ${g.texto ? `<button class="al-link" type="button" data-portal-act="copiar" data-a="${ai}" data-g="${gi}">Copiar</button>` : ''}</span>
+              ${(g.anexos || []).length ? `<div class="al-panexos">${g.anexos.map((x) => `
+                <a class="al-panexo" data-path="${esc(x.path)}" href="#" title="Baixar ${esc(x.nome)}">
+                  <span class="al-panexo__th" data-thumb="${esc(x.path)}" data-tipo="${esc(x.tipo || '')}">${String(x.tipo || '').startsWith('image/') ? '' : 'PDF'}</span>
+                  <span class="al-panexo__nm">${esc(x.nome)}</span>
+                </a>`).join('')}</div>` : ''}
+            </div>`).join('')
+        : '<span class="al-hint">Sem gravação</span>';
+      return `<div class="al-pring"><span class="al-pring__n">${nome}${a.pedra ? '<span class="al-hint">com pedra</span>' : ''}</span><span>${aro}</span><div>${gravs}</div></div>`;
+    }).join('')}`;
 }
 function portalSeletoresSugeridos(i) {
   if (i.seletores_confirmados && i.seletores_confirmados.length) return new Set(i.seletores_confirmados.map(normLabel));
@@ -1092,15 +1117,24 @@ function portalSeletoresSugeridos(i) {
   if (troca && !(i.tipos || []).includes('defeito')) sug.add(normLabel(PORTAL_SEM_DEFEITO));
   return sug;
 }
+function portalSeletoresHTML(i) {
+  const ativos = seletores.filter((s) => s.is_active);
+  const sug = portalSeletoresSugeridos(i);
+  return `<div class="al-checks" id="al-portal-sel">${ativos.map((s) => {
+    const on = sug.has(normLabel(s.label));
+    return `<label class="al-check ${on ? 'is-checked' : ''}"><input type="checkbox" value="${esc(s.label)}" ${on ? 'checked' : ''}/>${esc(s.label)}</label>`;
+  }).join('') || '<span class="al-hint">Nenhum seletor cadastrado.</span>'}</div>`;
+}
 function portalEventoTxt(ev) {
   const [acao, valor] = String(ev.acao || '').split(':');
-  const status = { enviada: 'Fechou o pacote (troca enviada)', recebida: 'Conferiu e recebeu', concluida: 'Concluiu', devolvida: 'Finalizou (enviada de volta)', cancelada: 'Cancelou' };
-  if (acao === 'criada') return 'Cadastrou a troca';
-  if (acao === 'excluida') return 'Excluiu a troca';
-  if (acao === 'versao') return 'Alterou a troca depois de imprimir';
-  if (acao === 'impressa') return 'Imprimiu o canhoto';
-  if (acao === 'status') return status[valor] || `Status: ${valor}`;
-  if (acao === 'alterada') return ev.da_cliente ? 'Alterou a troca' : 'Atualizou a conferência';
+  const status = { enviada: 'fechou o pacote', recebida: 'conferiu e começou o serviço', concluida: 'concluiu', devolvida: 'finalizou e devolveu', cancelada: 'cancelou' };
+  if (acao === 'pacote') return 'marcou que o pacote chegou';
+  if (acao === 'criada') return 'cadastrou a troca';
+  if (acao === 'excluida') return 'excluiu a troca';
+  if (acao === 'versao') return 'alterou depois de imprimir';
+  if (acao === 'impressa') return 'imprimiu o canhoto';
+  if (acao === 'status') return status[valor] || `status: ${valor}`;
+  if (acao === 'alterada') return ev.da_cliente ? 'alterou a troca' : 'atualizou a conferência';
   return acao;
 }
 
@@ -1109,82 +1143,75 @@ async function portalAbrirItem(id) {
   if (!i) return;
   const l = portalLote(i.lote_id);
   portalModal = { tipo: 'item', id: i.id };
-  el('al-portal-modal-title').textContent = `Troca ${i.codigo}`;
-  const body = el('al-portal-modal-body');
-  const ativos = seletores.filter((s) => s.is_active);
-  const sug = portalSeletoresSugeridos(i);
+  const e = portalEtapa(i);
+  el('al-portal-modal-cod').innerHTML = portalCod(i.codigo);
+  el('al-portal-modal-title').textContent = i.referencia || 'Sem referência';
+  el('al-portal-modal-sub').innerHTML = `${l ? `<button class="al-link" type="button" data-portal-act="abrir-lote" data-id="${l.id}">Pacote ${esc(l.codigo)}</button> · ` : ''}${l && portal.clientes.length > 1 ? `${esc(portalCliente(l.cliente_id))} · ` : ''}${esc(portalOQue(i))}`;
+
+  const idx = ['conferir', 'servico', 'final'].indexOf(e);
+  const passos = ['Conferir', 'Em serviço', 'Devolvida'].map((nome, k) => {
+    const feito = e === 'final' || idx > k;
+    return `<span class="al-psp${feito ? ' is-done' : idx === k ? ' is-cur' : ''}"><span class="al-psp__b">${feito ? '✓' : k + 1}</span>${nome}</span>`;
+  }).join('<span class="al-psp__line"></span>');
+
+  const al = portalAlerta(i);
+  const aviso = al ? `<div class="al-paviso"><span class="al-pdot al-pdot--servico"></span><span>${esc(al)}<small>${i.impressa_versao == null
+    ? 'A cliente fechou o pacote sem imprimir este canhoto. Confira pelo código.'
+    : `O rodapé do canhoto deve dizer “Atualizada em ${fmtDate(i.versao_em)}”. Se a data for outra, vale o que está aqui.`}</small></span></div>` : '';
+
   const qtd = Math.max(1, (i.aneis || []).length);
-  const voltar = l ? `<button class="al-link" data-portal-act="abrir-lote" data-id="${l.id}">← Pacote ${esc(l.codigo)}</button>` : '';
-
-  let acao = '';
-  if (i.status === 'enviada' || i.status === 'recebida') {
-    acao += `
-      <section class="al-pbox">
-        <h4>${i.status === 'enviada' ? 'Conferir e receber' : 'Card nos Casos da semana'}</h4>
-        <div class="al-field"><span>Tipo (seletores do card)</span>
-          <div class="al-checks" id="al-portal-sel">${ativos.map((s) => {
-            const on = sug.has(normLabel(s.label));
-            return `<label class="al-check ${on ? 'is-checked' : ''}"><input type="checkbox" value="${esc(s.label)}" ${on ? 'checked' : ''}/>${esc(s.label)}</label>`;
-          }).join('') || '<span class="al-hint">Nenhum seletor cadastrado.</span>'}</div></div>
-        <label class="al-field al-field--qtd"><span>Quantidade de alianças</span><input type="number" id="al-portal-qtd" min="1" step="1" value="${qtd}" /></label>
-        <button class="al-btn al-btn--primary" data-portal-act="receber" data-id="${i.id}">${i.status === 'enviada' ? 'Confirmar recebimento' : 'Atualizar card'}</button>
-        ${i.status === 'enviada' ? '<span class="al-hint">Cria o card nos Casos da semana com estes seletores.</span>' : ''}
-      </section>`;
-  }
-  if (i.status === 'recebida' || i.status === 'concluida') {
-    acao += `
-      <section class="al-pbox">
-        <h4>Finalizar</h4>
-        <label class="al-field"><span>O que foi feito <em>(a cliente vê no portal)</em></span>
-          <textarea id="al-portal-nota" rows="3" placeholder="Ex.: Feminina ajustada para 17, masculina mantida.">${esc(i.nota_equipe || '')}</textarea></label>
-        <label class="al-check ${i.divergencia ? 'is-checked' : ''}" style="align-self:flex-start"><input type="checkbox" id="al-portal-div" ${i.divergencia ? 'checked' : ''}/>Diferente do que a cliente descreveu</label>
-        <label class="al-field" id="al-portal-div-box" ${i.divergencia ? '' : 'hidden'}><span>O que estava diferente <em>(a cliente vê)</em></span>
-          <textarea id="al-portal-div-nota" rows="2">${esc(i.divergencia_nota || '')}</textarea></label>
-        <button class="al-btn al-btn--primary" data-portal-act="concluir" data-id="${i.id}">Finalizar troca</button>
-        <span class="al-hint">Finalizada = concluída e enviada de volta para a cliente.</span>
-      </section>`;
-  }
-  if (i.status === 'devolvida') {
-    acao += `
-      <section class="al-pbox">
-        <h4>Finalizada</h4>
-        ${i.nota_equipe ? `<p class="al-pnota">${esc(i.nota_equipe)}</p>` : '<p class="al-hint">Sem nota.</p>'}
-        ${i.divergencia ? `<p class="al-pnota al-pnota--warn"><b>Diferente do descrito:</b> ${esc(i.divergencia_nota)}</p>` : ''}
-      </section>`;
+  let proximo = '';
+  if (e === 'caminho' && l) {
+    proximo = `<section class="al-pnext"><h3>Próximo passo</h3>
+      <p>O pacote ${esc(l.codigo)} ainda não chegou. Quando chegar, marque aqui para liberar a conferência.</p>
+      <div class="al-pnext__foot"><button class="al-btn al-btn--primary" type="button" data-portal-act="lote-recebido" data-id="${l.id}">Pacote chegou</button></div></section>`;
+  } else if (e === 'conferir') {
+    proximo = `<section class="al-pnext"><h3>Próximo passo: conferir</h3>
+      <p>Abra o canhoto e confira se as alianças que chegaram batem com o pedido acima.</p>
+      <div><div class="al-plbl">Entra nos Casos da semana como <em>(já vem marcado pelo que ela pediu)</em></div>${portalSeletoresHTML(i)}</div>
+      <label class="al-pqtd"><span class="al-plbl">Alianças</span><input type="number" id="al-portal-qtd" class="al-input" min="1" step="1" value="${qtd}" /></label>
+      <div class="al-pnext__foot"><span class="al-hint">Depois disso ela fica “Em serviço”.</span>
+        <button class="al-btn al-btn--primary" type="button" data-portal-act="receber" data-id="${i.id}">Conferido, começar serviço</button></div>
+    </section>`;
+  } else if (e === 'servico') {
+    proximo = `<section class="al-pnext"><h3>Próximo passo: finalizar e devolver</h3>
+      <label class="al-pcampo"><span class="al-plbl">O que foi feito <em>(a cliente vê no portal)</em></span>
+        <textarea id="al-portal-nota" class="al-input" rows="3" placeholder="Ex.: Feminina ajustada para 17, masculina mantida.">${esc(i.nota_equipe || '')}</textarea></label>
+      <label class="al-pbox-check"><input type="checkbox" id="al-portal-div" ${i.divergencia ? 'checked' : ''}/> Chegou diferente do que ela descreveu</label>
+      <label class="al-pcampo" id="al-portal-div-box" ${i.divergencia ? '' : 'hidden'}><span class="al-plbl">O que estava diferente <em>(ela vê)</em></span>
+        <textarea id="al-portal-div-nota" class="al-input" rows="2">${esc(i.divergencia_nota || '')}</textarea></label>
+      <div class="al-pnext__foot"><span class="al-hint">Finalizar = pronta e enviada de volta.</span>
+        <button class="al-btn al-btn--primary" type="button" data-portal-act="concluir" data-id="${i.id}">Finalizar e devolver</button></div>
+    </section>
+    <details class="al-pmais"><summary>Ajustar o card nos Casos da semana</summary>
+      <div class="al-pmais__body">${portalSeletoresHTML(i)}
+        <label class="al-pqtd"><span class="al-plbl">Alianças</span><input type="number" id="al-portal-qtd" class="al-input" min="1" step="1" value="${i.quantidade_confirmada || qtd}" /></label>
+        <div><button class="al-btn" type="button" data-portal-act="receber" data-id="${i.id}">Atualizar card</button></div></div>
+    </details>`;
+  } else {
+    proximo = `<section class="al-psec"><h3>O que foi feito</h3>
+      <p class="al-pnota">${esc(i.nota_equipe || 'Sem nota.')}</p>
+      ${i.divergencia ? `<p class="al-pnota al-pnota--div">Diferente do descrito: ${esc(i.divergencia_nota)}</p>` : ''}</section>`;
   }
 
-  body.innerHTML = `
-    ${voltar}
-    <div class="al-pmeta">
-      ${portalPill(i.status)}
-      <span>${esc(i.referencia || 'Sem referência')}</span>
-      <span>${l ? esc(portalCliente(l.cliente_id)) : ''}</span>
-    </div>
-    <div class="al-pversao">
-      <div><b>Última alteração: ${fmtDate(i.versao_em)}</b> ${portalVersaoAviso(i)}</div>
-      <div class="al-hint">Confira o rodapé do canhoto: ele deve dizer “Atualizada em ${fmtDate(i.versao_em)}”. Data mais antiga = papel desatualizado; a troca vale como está aqui.</div>
-    </div>
-    <div class="al-pgrid">
-      <section class="al-pbox">
-        <h4>O que a cliente pediu</h4>
-        <dl class="al-pdl">
-          <dt>Peça</dt><dd>${i.peca === 'par' ? 'Par' : 'Avulsa'}</dd>
-          <dt>Tipo</dt><dd><div class="al-chips">${portalOrdenarTipos(i.tipos).map((k) => `<span class="al-chip">${esc(PORTAL_TIPOS[k])}</span>`).join('')}</div></dd>
-          <dt>Modelo</dt><dd>${esc(i.modelo_atual)}${(i.tipos || []).includes('troca_modelo') && i.modelo_novo ? ` → <b>${esc(i.modelo_novo)}</b>` : ''}</dd>
-          ${(i.tipos || []).includes('defeito') ? `<dt>Defeito</dt><dd>${esc(i.defeito_descricao)}</dd>` : ''}
-          ${i.observacao ? `<dt>Obs.</dt><dd>${esc(i.observacao)}</dd>` : ''}
-        </dl>
-        ${portalAneisHTML(i)}
-      </section>
-      <div class="al-pcol">${acao}
-        <section class="al-pbox">
-          <h4>Histórico</h4>
-          <ol class="al-ptl" id="al-portal-tl"><li class="al-hint">Carregando…</li></ol>
-        </section>
-      </div>
-    </div>`;
+  el('al-portal-modal-body').innerHTML = `
+    <div class="al-pstepper">${passos}</div>
+    ${aviso}
+    <section class="al-psec"><h3>Pedido da cliente</h3>
+      <dl class="al-pdl">
+        <dt>Peça</dt><dd>${i.peca === 'par' ? 'Par' : 'Avulsa'}</dd>
+        <dt>Tipo</dt><dd>${portalOrdenarTipos(i.tipos).map((k) => esc(PORTAL_TIPOS[k])).join(' + ')}</dd>
+        <dt>Modelo</dt><dd>${esc(i.modelo_atual)}${(i.tipos || []).includes('troca_modelo') && i.modelo_novo ? ` → <b>${esc(i.modelo_novo)}</b>` : ''}</dd>
+        ${(i.tipos || []).includes('defeito') ? `<dt>Defeito</dt><dd>${esc(i.defeito_descricao)}</dd>` : ''}
+        ${i.observacao ? `<dt>Obs.</dt><dd>${esc(i.observacao)}</dd>` : ''}
+        <dt>Atualizada</dt><dd>${fmtDate(i.versao_em)}</dd>
+      </dl></section>
+    <section class="al-psec">${portalAneisHTML(i)}</section>
+    ${proximo}
+    <details class="al-phist" id="al-portal-hist"><summary>Histórico</summary>
+      <ol class="al-ptl" id="al-portal-tl"><li class="al-hint">Carregando…</li></ol></details>`;
   el('al-modal-portal').hidden = false;
-  portalCarregarMiniaturas(body);
+  portalCarregarMiniaturas(el('al-portal-modal-body'));
   portalCarregarHistorico(i);
 }
 
@@ -1196,10 +1223,10 @@ async function portalCarregarHistorico(i) {
     const lista = [...(evs || []), ...(lote || []).map((e) => ({ ...e, acao: 'pacote' }))]
       .sort((a, b) => String(a.criado_em).localeCompare(String(b.criado_em)));
     if (!tl || portalModal?.id !== i.id) return;
+    const sum = el('al-portal-hist')?.querySelector('summary');
+    if (sum) sum.textContent = `Histórico (${lista.length})`;
     tl.innerHTML = lista.length ? lista.map((e) => `
-      <li><span class="al-ptl__q">${esc(e.autor_nome || (e.da_cliente ? 'Cliente' : 'Equipe'))}${e.da_cliente ? ' <span class="al-badge">cliente</span>' : ''}</span>
-        <span>${esc(e.acao === 'pacote' ? 'Marcou o pacote como recebido' : portalEventoTxt(e))}</span>
-        <span class="al-card__meta">${fmtDate(e.criado_em)}</span></li>`).join('')
+      <li><time>${fmtDate(e.criado_em)}</time><span><b>${esc(e.autor_nome || (e.da_cliente ? 'Cliente' : 'Equipe'))}</b> ${esc(portalEventoTxt(e))}</span></li>`).join('')
       : '<li class="al-hint">Sem registros.</li>';
   } catch (e) {
     if (tl) tl.innerHTML = `<li class="al-hint">Não deu para carregar: ${esc(e.message)}</li>`;
@@ -1234,28 +1261,26 @@ async function portalBuscarItem(filtro) {
 }
 
 async function portalBuscar(texto) {
-  const m = String(texto || '').toUpperCase().match(PORTAL_CODIGO_RE);
-  if (!m) { uiAlert('Código não reconhecido', 'Digite um código como TR-0042 ou TR-0042-03, ou leia o QR do canhoto.'); return; }
-  const cod = m[0];
-  if (/-\d{4,}-\d{2,}$/.test(cod)) {
+  const c = portalLerCodigo(texto);
+  if (!c) { uiAlert('Número não reconhecido', 'Digite o número do pacote (ex.: 42) ou da troca (ex.: 42-2), ou leia o QR do canhoto.'); return; }
+  const pac = `TR-${String(c.pac).padStart(4, '0')}`;
+  if (c.n != null) {
+    const cod = `${pac}-${String(c.n).padStart(2, '0')}`;
     const i = portal.itens.find((x) => x.codigo === cod) || (await portalBuscarItem({ codigo: cod }).catch(() => null));
     if (i) { portalAbrirItem(i.id); return; }
-    uiAlert('Troca não encontrada', `Nenhuma troca com o código ${cod}. Ela ainda pode estar no pacote aberto da cliente.`);
+    uiAlert('Troca não encontrada', `Nenhuma troca com o número ${cod}. Ela ainda pode estar no pacote aberto da cliente.`);
     return;
   }
-  const l = portal.lotes.find((x) => x.codigo === cod);
+  const l = portal.lotes.find((x) => x.codigo === pac);
   if (l) { portalAbrirLote(l.id); return; }
-  uiAlert('Pacote não encontrado', `Nenhum pacote enviado com o código ${cod}.`);
+  uiAlert('Pacote não encontrado', `Nenhum pacote enviado com o número ${pac}. Se a cliente ainda não fechou o pacote, ele não aparece aqui.`);
 }
 
 async function portalRecarregar(reabrir = true) {
   await Promise.all([loadPortal(), loadCasos()]);
   renderCasos();
   renderPortal();
-  if (reabrir && portalModal && !el('al-modal-portal').hidden) {
-    if (portalModal.tipo === 'lote') portalAbrirLote(portalModal.id);
-    else portalAbrirItem(portalModal.id);
-  }
+  if (reabrir && portalModal?.tipo === 'item' && !el('al-modal-portal').hidden) portalAbrirItem(portalModal.id);
 }
 
 async function handlePortalAction(act, btn) {
@@ -1267,9 +1292,9 @@ async function handlePortalAction(act, btn) {
       const i = portalItem(portalModal?.id);
       const g = i?.aneis?.[Number(btn.dataset.a)]?.gravacoes?.[Number(btn.dataset.g)];
       if (!g) return;
-      try { await navigator.clipboard.writeText(g.texto || ''); btn.textContent = 'Copiado!'; }
+      try { await navigator.clipboard.writeText(g.texto || ''); btn.textContent = 'Copiado'; }
       catch (_) { uiAlert('Copie o texto', g.texto || ''); }
-      setTimeout(() => { btn.textContent = 'Copiar texto'; }, 1500);
+      setTimeout(() => { btn.textContent = 'Copiar'; }, 1500);
       return;
     }
     if (act === 'lote-recebido') {
@@ -1277,32 +1302,34 @@ async function handlePortalAction(act, btn) {
       await sbFetch(`/rest/v1/portal_lotes?id=eq.${id}`, {
         method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ recebido_em: new Date().toISOString() })
       });
-      setStatus('Pacote marcado como recebido.', 'success');
+      setStatus('Pacote marcado como chegou. As trocas foram para “Conferir”.', 'success');
       return portalRecarregar();
     }
     if (act === 'receber') {
-      const sel = [...el('al-portal-sel').querySelectorAll('input:checked')].map((x) => x.value);
-      if (!sel.length) { uiAlert('Marque ao menos um seletor', 'O card nos Casos da semana precisa de um tipo.'); return; }
-      const qtd = Math.max(1, parseInt(el('al-portal-qtd').value, 10) || 1);
+      const box = btn.closest('.al-pnext, .al-pmais') || document;
+      const sel = [...box.querySelectorAll('#al-portal-sel input:checked')].map((x) => x.value);
+      if (!sel.length) { uiAlert('Marque ao menos um tipo', 'O card nos Casos da semana precisa de um tipo.'); return; }
+      const qtd = Math.max(1, parseInt(box.querySelector('#al-portal-qtd')?.value, 10) || 1);
+      const jaRecebida = portalItem(id)?.status === 'recebida';
       btn.disabled = true;
       await sbFetch('/rest/v1/rpc/portal_receber_item', {
         method: 'POST', body: JSON.stringify({ p_item: id, p_seletores: sel, p_quantidade: qtd })
       });
-      setStatus('Troca recebida. O card está nos Casos da semana.', 'success');
+      setStatus(jaRecebida ? 'Card atualizado nos Casos da semana.' : `Conferida. Entrou nos Casos da semana como ${sel.join(' + ')}.`, 'success');
       return portalRecarregar();
     }
     if (act === 'concluir') {
       const nota = el('al-portal-nota').value.trim();
       const div = el('al-portal-div').checked;
       const divNota = el('al-portal-div-nota').value.trim();
-      if (!nota) { uiAlert('Escreva o que foi feito', 'A cliente vê essa nota no portal.'); return; }
+      if (!nota) { el('al-portal-nota').focus(); uiAlert('Escreva o que foi feito', 'A cliente vê essa nota no portal.'); return; }
       if (div && !divNota) { uiAlert('Explique a diferença', 'Escreva o que estava diferente do que a cliente descreveu.'); return; }
       btn.disabled = true;
       await sbFetch(`/rest/v1/portal_itens?id=eq.${id}`, {
         method: 'PATCH', headers: { Prefer: 'return=minimal' },
         body: JSON.stringify({ status: 'devolvida', nota_equipe: nota, divergencia: div, divergencia_nota: div ? divNota : '' })
       });
-      setStatus('Troca finalizada.', 'success');
+      setStatus('Troca finalizada e devolvida.', 'success');
       return portalRecarregar();
     }
   } catch (e) {
@@ -1318,18 +1345,24 @@ function wirePortalEvents() {
     el('al-portal-q').select();
   });
   el('al-portal-camera').addEventListener('click', async () => {
-    if (typeof window.lerQRCamera !== 'function') { uiAlert('Leitor indisponível', 'Digite o código do canhoto no campo de busca.'); return; }
+    if (typeof window.lerQRCamera !== 'function') { uiAlert('Leitor indisponível', 'Digite o número do canhoto no campo de busca.'); return; }
     const lido = await window.lerQRCamera({ titulo: 'Ler o QR do canhoto' });
     if (!lido) return;
     el('al-portal-q').value = lido;
     portalBuscar(lido);
   });
-  el('al-portal-body').addEventListener('click', (e) => {
+  const lista = el('al-portal-body');
+  lista.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-portal-filtro]');
+    if (f) { portalFiltro = f.dataset.portalFiltro && portalFiltro !== f.dataset.portalFiltro ? f.dataset.portalFiltro : null; renderPortal(); return; }
     const b = e.target.closest('[data-portal-act]');
     if (b) handlePortalAction(b.dataset.portalAct, b);
   });
-  const body = el('al-portal-modal-body');
-  body.addEventListener('click', async (e) => {
+  lista.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.al-ptrow')) { e.preventDefault(); e.target.click(); }
+  });
+  const painel = el('al-modal-portal');
+  painel.addEventListener('click', async (e) => {
     const anexo = e.target.closest('.al-panexo');
     if (anexo) {
       e.preventDefault();
@@ -1340,11 +1373,8 @@ function wirePortalEvents() {
     const b = e.target.closest('[data-portal-act]');
     if (b) handlePortalAction(b.dataset.portalAct, b);
   });
-  body.addEventListener('change', (e) => {
-    if (e.target.id === 'al-portal-div') {
-      el('al-portal-div-box').hidden = !e.target.checked;
-      e.target.closest('.al-check')?.classList.toggle('is-checked', e.target.checked);
-    }
+  painel.addEventListener('change', (e) => {
+    if (e.target.id === 'al-portal-div') el('al-portal-div-box').hidden = !e.target.checked;
     const chk = e.target.closest('#al-portal-sel .al-check');
     if (chk) chk.classList.toggle('is-checked', e.target.checked);
   });

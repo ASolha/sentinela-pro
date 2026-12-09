@@ -54,11 +54,18 @@
 
     <!-- Portal de trocas (cliente externa) -->
     <main id="al-view-portal" class="al-view" hidden>
-      <form id="al-portal-busca" class="al-portal-busca" autocomplete="off">
-        <input type="text" id="al-portal-q" class="al-input" placeholder="Código da troca ou do pacote (TR-0042-03) — ou leia o QR do canhoto" aria-label="Buscar troca ou pacote pelo código" />
-        <button type="submit" class="al-btn">Buscar</button>
-        <button type="button" class="al-btn" id="al-portal-camera" title="Abre a câmera do notebook para ler o QR do canhoto">Ler QR com a câmera</button>
-      </form>
+      <div class="al-ptop">
+        <h2 class="al-ptop__t" id="al-portal-titulo">Pacotes do portal</h2>
+        <span class="al-grow"></span>
+        <form id="al-portal-busca" class="al-portal-busca" autocomplete="off">
+          <input type="text" id="al-portal-q" class="al-input" inputmode="decimal" placeholder="Número do canhoto: 42 ou 42-2" aria-label="Buscar pelo número do canhoto ou do pacote" />
+          <button type="submit" class="al-btn">Abrir</button>
+          <button type="button" class="al-btn" id="al-portal-camera" title="Abre a câmera do notebook para ler o QR do canhoto">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h3M21 18v3"/></svg>
+            Ler QR
+          </button>
+        </form>
+      </div>
       <div id="al-portal-body"></div>
     </main>
   </div>
@@ -168,16 +175,20 @@
     </div>
   </div>
 
-  <!-- Modal: pacote / troca do portal -->
-  <div id="al-modal-portal" class="al-modal" hidden>
-    <div class="al-modal__backdrop" data-close="1"></div>
-    <div class="al-modal__box al-modal__box--wide">
-      <div class="al-modal__head">
-        <h2 id="al-portal-modal-title">Pacote</h2>
-        <button class="al-modal__close" data-close="1" type="button">✕</button>
+  <!-- Painel lateral: troca do portal -->
+  <div id="al-modal-portal" class="al-pdrawer" hidden>
+    <div class="al-pdrawer__scrim" data-close="1"></div>
+    <aside class="al-pdrawer__box" role="dialog" aria-modal="true" aria-labelledby="al-portal-modal-title">
+      <div class="al-pdrawer__head">
+        <div class="al-grow">
+          <span id="al-portal-modal-cod"></span>
+          <h2 id="al-portal-modal-title">Troca</h2>
+          <div class="al-pdrawer__sub" id="al-portal-modal-sub"></div>
+        </div>
+        <button class="al-modal__close" data-close="1" type="button" aria-label="Fechar">✕</button>
       </div>
-      <div id="al-portal-modal-body" class="al-pmodal"></div>
-    </div>
+      <div id="al-portal-modal-body" class="al-pdrawer__body"></div>
+    </aside>
   </div>
 
   <!-- jsQR 1.4.0 (Apache-2.0) + leitor pela câmera, para ler o QR do canhoto sem leitor físico -->
