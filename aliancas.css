@@ -666,9 +666,31 @@ select {
   border-color: var(--gold);
   box-shadow: var(--focus);
 }
-.al-field--qtd input {
-  width: 110px;
+.al-field--qtd > label { font-weight: 500; }
+/* Quantidade: − [ n ] + (botões grandes, fáceis de clicar) */
+.al-stepper { display: inline-flex; align-items: stretch; width: max-content; }
+.al-stepper input[type='number'] {
+  width: 64px;
+  text-align: center;
+  border-radius: 0;
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
+.al-stepper input[type='number']::-webkit-inner-spin-button,
+.al-stepper input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.al-stepper__btn {
+  width: 38px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--fg);
+  font: 500 17px/1 var(--font);
+  cursor: pointer;
+}
+.al-stepper__btn:first-child { border-radius: 8px 0 0 8px; border-right: 0; }
+.al-stepper__btn:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.al-stepper__btn:hover { background: var(--bg-hover); }
+.al-stepper__btn:active { background: var(--bg-muted); }
+.al-stepper__btn:focus-visible { outline: none; box-shadow: var(--focus); position: relative; }
 .al-checks {
   display: flex;
   flex-wrap: wrap;
@@ -940,14 +962,25 @@ select {
 .al-plbl em { font-style: normal; color: var(--fg-subtle); }
 .al-pqtd { display: flex; align-items: center; gap: 8px; }
 .al-pqtd .al-plbl { margin: 0; }
-.al-pqtd .al-input { width: 64px; height: 30px; }
+.al-pqtd .al-stepper { height: 32px; }
+.al-pqtd .al-stepper input[type='number'] { width: 52px; height: 32px; }
+
+/* Pontos de atenção (chegou diferente do descrito) */
+.al-patencao { margin: 12px 0 0; border: 1px solid var(--border); border-left: 3px solid var(--p-amber); border-radius: 10px; background: var(--bg); }
+.al-patencao__head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 10px 16px; }
+.al-patencao__head b { font-weight: 600; }
+.al-patencao__head .al-pdot { transform: translateY(-1px); }
+.al-patencao__row { display: grid; grid-template-columns: minmax(0, 260px) minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 9px 16px; border-top: 1px solid var(--border); }
+.al-patencao__open { appearance: none; display: flex; gap: 10px; align-items: baseline; min-width: 0; padding: 0; border: 0; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.al-patencao__open:hover .al-ptrow__ref { text-decoration: underline; }
+.al-patencao__txt { color: var(--p-amber-text); font-size: 12.5px; }
+.al-pdiv { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-top: 6px; }
+.al-pnext__foot--start { justify-content: flex-start; margin-top: 6px; }
 .al-pcampo { display: block; }
 .al-pcampo textarea { width: 100%; min-height: 60px; resize: vertical; }
 .al-pbox-check { display: inline-flex; align-items: center; gap: 8px; color: var(--fg-muted); cursor: pointer; }
 .al-pnext__foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .al-pnext__foot .al-hint { margin-right: auto; }
-.al-pmais > summary { cursor: pointer; color: var(--fg-muted); font-size: 12.5px; }
-.al-pmais__body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
 .al-pnota { margin: 0; white-space: pre-wrap; }
 .al-pnota--div { margin-top: 6px; color: var(--p-amber-text); }
 

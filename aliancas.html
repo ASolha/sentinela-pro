@@ -90,11 +90,15 @@
           <div id="al-form-seletores" class="al-checks"></div>
         </div>
 
-        <label class="al-field al-field--qtd">
-          <span>Quantidade de alianças</span>
-          <input type="number" id="al-form-qtd" min="1" step="1" value="1" />
+        <div class="al-field al-field--qtd">
+          <label for="al-form-qtd">Quantidade de alianças</label>
+          <div class="al-stepper">
+            <button type="button" class="al-stepper__btn" data-step="-1" aria-label="Uma aliança a menos">−</button>
+            <input type="number" id="al-form-qtd" min="1" step="1" value="1" />
+            <button type="button" class="al-stepper__btn" data-step="1" aria-label="Uma aliança a mais">+</button>
+          </div>
           <em class="al-hint">Par conta como 2. Avulsa, 1.</em>
-        </label>
+        </div>
 
         <label class="al-field">
           <span>Observação</span>
