@@ -331,6 +331,7 @@ function drawContar(c){
  const sig=[c?.id,m.id,RW,RP,P.av,SZ.map(r=>kOf(r[0])+(r[6]?'x':'')).join(',')].join('|');
  if(sig!==drawn){
   drawn=sig;
+  $('#mWhere').hidden=true; // lista nova: nenhum aro ativo ainda
   $('#th').innerHTML=`<tr><th>Aro</th><th>Estoque (g)</th><th>Caixa (g)</th>${P.av?'<th>Avulsas (un.)</th>':''}<th class="num">Total</th><th>Pedido</th></tr>`;
   const inp=(f,a,lab,dis,cls)=>`<input data-f="${f}" inputmode="${f==='e'||f==='x'?'decimal':'numeric'}" autocomplete="off" enterkeyhint="next" aria-label="${lab} aro ${fmtA(a)}"${dis?' disabled':''}${cls?` class="${cls}"`:''}>`;
   $('#tb').innerHTML=SZ.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"${s[6]?' class="old" title="Aro excluído do modelo; aparece aqui porque tem dados nesta contagem"':''}><td class="aro"><b>${fmtA(a)}</b></td>${['e','x'].map(f=>`<td><div class="pk" data-cell="${f}" data-a="${fmtA(a)}"></div></td>`).join('')}${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
@@ -588,7 +589,11 @@ function wire(){
   cell.querySelectorAll('input')[n-1].focus();plusVis(cell);
  });
  tb.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const el=e.target;if(!el.dataset?.f)return;e.preventDefault();const n=el.closest('tr').nextElementSibling?.querySelector(`[data-f="${el.dataset.f}"]`);if(n)n.focus();else el.blur()});
- tb.addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
+ // aro ativo: a linha do campo em foco fica em evidência e o número vai para o topo; continua marcada até outro aro
+ const setOn=tr=>{if(!tr||!tr.dataset.k)return;if(!tr.classList.contains('on')){tb.querySelector('tr.on')?.classList.remove('on');tr.classList.add('on')}
+  $('#mAro').textContent=fmtA(aOf(tr.dataset.k));$('#mWhere').hidden=false};
+ tb.addEventListener('focusin',e=>{if(e.target.select)e.target.select();setOn(e.target.closest('tr'))});
+ tb.addEventListener('mousedown',e=>setOn(e.target.closest('tr')));
  tb.addEventListener('focusout',()=>setTimeout(()=>patchContar(cur()),0));
  const ptb=$('#ptb');
  ptb.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-pw]'))return;let v=parse(el.value);if(v===undefined||v===0){el.classList.add('bad');return}el.classList.remove('bad');setPeso(P.mid,el.closest('tr').dataset.k,v);drawPesos()});

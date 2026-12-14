@@ -118,6 +118,11 @@ p.lead { max-width: 75ch; margin: 4px 0; color: var(--fg-muted); font-size: 13px
 
 /* Cabeçalho do modelo */
 .mhead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 20px; margin: 14px 0 6px; }
+/* Contar: nome do modelo, aro atual e total ficam presos no topo ao rolar a lista de aros */
+#v-contar .mhead { position: sticky; top: 0; z-index: 2; margin: 6px 0 0; padding: 10px 0 8px; background: var(--bg-page); }
+.mside { display: flex; align-items: flex-end; gap: 22px; }
+.where { font-size: 13px; color: var(--fg-muted); white-space: nowrap; }
+.where b { margin-left: 8px; font: 600 28px / 1 var(--font); color: var(--gold); }
 .big { text-align: right; }
 .big b { display: block; font: 600 28px / 1.1 var(--font); }
 .big span { font-size: 12px; color: var(--fg-subtle); }
@@ -138,6 +143,14 @@ table.grid { width: 100%; border-collapse: collapse; margin-top: 6px; background
 .aro b { font-size: 15px; font-weight: 600; line-height: 34px; }
 .tot { width: 90px; }
 .tot b { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; line-height: 34px; }
+/* Linha do aro em que se está digitando: faixa cinza, barrinha dourada e aro grande/dourado (mock docs/mockups/estoque-linha-aro.html, opção C).
+   Linha sob o mouse: cinza bem leve. */
+:root { --row-on: #e9e9ee; --row-hov: #f6f6f8; }
+:root[data-theme='dark'] { --row-on: #303038; --row-hov: #1e1e22; }
+.grid tbody tr:hover td { background: var(--row-hov); }
+#tb tr.on td { background: var(--row-on); }
+#tb tr.on td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
+#tb tr.on .aro b { font-size: 19px; color: var(--gold); }
 tr.z .tot b::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--alert-solid); }
 .grid tfoot td { padding: 9px 10px; border-top: 1px solid var(--border-strong); border-bottom: 0; font-weight: 600; }
 .grid input {
