@@ -67,7 +67,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .plus{flex:none;width:34px;min-height:42px;padding:0;border-radius:8px;border:1px solid var(--gold);background:var(--goldbg);color:var(--gold);font:inherit;font-weight:800;font-size:22px;line-height:1;cursor:pointer}
 .plus[hidden]{display:none}
 .grid input.add{display:block;margin:4px 0 0 auto;border-color:var(--gold);background:var(--bg)}
-small[data-pk]:empty{display:none}
+.grid input.multi{border:2px dashed var(--gold)}
 input.bad{outline:2px solid var(--zeroink)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:1px}
 .warn{display:inline-block;background:var(--zero);color:var(--zeroink);border-radius:4px;padding:0 5px;font-weight:800;font-size:12px;margin-left:4px}
@@ -409,7 +409,7 @@ function drawContar(c){
   drawn=sig;
   $('#th').innerHTML=`<tr><th>Aro</th><th>Estoque (g)</th><th>Caixa (g)</th>${P.av?'<th>Avulsas (un.)</th>':''}<th>Total</th><th>Pedido</th></tr>`;
   const inp=(f,a,lab,dis,cls)=>`<input data-f="${f}" inputmode="${f==='e'||f==='x'?'decimal':'numeric'}" autocomplete="off" enterkeyhint="next" aria-label="${lab} aro ${fmtA(a)}"${dis?' disabled':''}${cls?` class="${cls}"`:''}>`;
-  $('#tb').innerHTML=m.s.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"><td class="aro"><b>${fmtA(a)}</b></td>${['e','x'].map(f=>`<td><div class="fw">${inp(f,a,f==='e'?'Peso estoque':'Peso caixa',RW)}${RW?'':`<button type="button" class="plus" data-plus="${f}" hidden aria-label="Somar outro pacote (${f==='e'?'estoque':'caixa'}) no aro ${fmtA(a)}" title="Somar outro pacote">+</button>`}</div><small data-pk="${f}"></small><small data-q="${f}"></small></td>`).join('')}${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b><small data-pv></small></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
+  $('#tb').innerHTML=m.s.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"><td class="aro"><b>${fmtA(a)}</b></td>${['e','x'].map(f=>`<td><div class="fw">${inp(f,a,f==='e'?'Peso estoque':'Peso caixa',RW)}${RW?'':`<button type="button" class="plus" data-plus="${f}" hidden aria-label="Somar outro pacote (${f==='e'?'estoque':'caixa'}) no aro ${fmtA(a)}" title="Somar outro pacote">+</button>`}</div><small data-q="${f}"></small></td>`).join('')}${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b><small data-pv></small></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
  }
  patchContar(c);
  const ok=!!S.items[c?.id]?.[m.id]?.ok;
@@ -424,7 +424,7 @@ function patchContar(c){
  for(const tr of tb.rows){
   const k=tr.dataset.k,x=rowOf(c,m.id,k);
   for(const el of tr.querySelectorAll('input'))if(el!==act){const v=x.r[el.dataset.f];el.value=v==null?'':String(v).replace('.',',');el.classList.remove('bad')}
-  for(const f of ['e','x']){const b=tr.querySelector(`[data-plus=${f}]`);if(b)b.hidden=x.r[f]==null||x.r[f]===0&&!x.r[f+'L'];const L=x.r[f+'L'];tr.querySelector(`[data-pk=${f}]`).textContent=Array.isArray(L)&&L.length>1?L.map(fmt).join(' + '):''}
+  for(const f of ['e','x']){const b=tr.querySelector(`[data-plus=${f}]`);if(b)b.hidden=x.r[f]==null||x.r[f]===0&&!x.r[f+'L'];const L=x.r[f+'L'],mp=Array.isArray(L)&&L.length>1,inp=tr.querySelector(`[data-f=${f}]`);inp.classList.toggle('multi',mp);inp.title=mp?L.length+' pacotes: '+L.map(fmt).join(' + ')+' g':''}
   tr.querySelector('[data-q=e]').textContent=x.r.e!=null?'= '+x.qe:'';
   tr.querySelector('[data-q=x]').textContent=x.r.x!=null?'= '+x.qx:'';
   tr.querySelector('[data-t]').textContent=fmt(x.tot);
