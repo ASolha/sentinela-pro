@@ -412,7 +412,7 @@ function drawContar(c){
   drawn=sig;
   $('#th').innerHTML=`<tr><th>Aro</th><th>Estoque (g)</th><th>Caixa (g)</th>${P.av?'<th>Avulsas (un.)</th>':''}<th>Total</th><th>Pedido</th></tr>`;
   const inp=(f,a,lab,dis,cls)=>`<input data-f="${f}" inputmode="${f==='e'||f==='x'?'decimal':'numeric'}" autocomplete="off" enterkeyhint="next" aria-label="${lab} aro ${fmtA(a)}"${dis?' disabled':''}${cls?` class="${cls}"`:''}>`;
-  $('#tb').innerHTML=m.s.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"><td class="aro"><b>${fmtA(a)}</b></td>${['e','x'].map(f=>`<td><div class="pk" data-cell="${f}" data-a="${fmtA(a)}"></div></td>`).join('')}${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b><small data-pv></small></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
+  $('#tb').innerHTML=m.s.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"><td class="aro"><b>${fmtA(a)}</b></td>${['e','x'].map(f=>`<td><div class="pk" data-cell="${f}" data-a="${fmtA(a)}"></div></td>`).join('')}${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
  }
  patchContar(c);
  const ok=!!S.items[c?.id]?.[m.id]?.ok;
@@ -438,12 +438,11 @@ function patchContar(c){
   tr.querySelector('[data-t]').textContent=fmt(x.tot);
   const fim=md.ok||c.status==='enviada'||c.fixa;tr.classList.toggle('z',fim&&x.tot===0);
   let pvt='';if(pv){const y=rowOf(pv,m.id,k);pt+=y.tot;const d=x.tot-y.tot;pvt='antes '+fmt(y.tot)+((x.has||fim)&&d?` (${d>0?'+':'−'}${fmt(Math.abs(d))})`:'')}
-  tr.querySelector('[data-pv]').textContent=pvt;
   ped+=x.p;ge+=x.qe;gx+=x.qx;gu+=x.u;
  }
  $('#tf').innerHTML=`<tr><td>Total</td><td>${fmt(ge)}</td><td>${fmt(gx)}</td>${P.av?`<td>${fmt(gu)}</td>`:''}<td>${fmt(md.tot)}</td><td>${ped?fmt(ped):''}</td></tr>`;
  $('#mTot').textContent=fmt(md.tot);
- $('#mPrev').textContent=pv?`alianças · ${pv.nome}: ${fmt(pt)}`:'alianças';
+ $('#mPrev').textContent='alianças';
 }
 function strip(c,m,pv){return '<div class="strip">'+m.s.map(s=>{const k=kOf(s[0]),x=rowOf(c,m.id,k);const t=pv?rowOf(pv,m.id,k).tot:null;return `<div class="cell${x.tot===0?' z':''}${x.p?' p':''}" title="${pv?esc(pv.nome)+': '+t:''}"><span>${fmtA(s[0])}</span><b>${fmt(x.tot)}</b>${x.p?`<i>+${fmt(x.p)}</i>`:''}</div>`}).join('')+'</div>'}
 function drawResumo(c){
