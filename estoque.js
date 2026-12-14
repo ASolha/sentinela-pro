@@ -565,6 +565,8 @@ async function restore(){
 
 /* ---------- eventos ---------- */
 function wire(){
+ // altura do topo preso da aba Contar, para o cabeçalho da tabela grudar logo abaixo dele
+ const mh=$('#v-contar .mhead');new ResizeObserver(()=>{if(mh.offsetHeight)$('#v-contar').style.setProperty('--mh',mh.offsetHeight+'px')}).observe(mh);
  document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)});
  $('#selC').addEventListener('change',e=>{P.cid=e.target.value;savePrefs();subItems()});
  $('#picker').addEventListener('click',e=>{if(e.target.closest('[data-cat],[data-mid]'))$('#pMsg').textContent='';const a=e.target.closest('[data-cat]'),b=e.target.closest('[data-mid]');
@@ -588,7 +590,19 @@ function wire(){
   const n=vals.length+1;cell.innerHTML='';drawCell(cell,Array(n).fill(null),false);cell.querySelectorAll('input').forEach((el,i)=>{el.value=vals[i]??''});
   cell.querySelectorAll('input')[n-1].focus();plusVis(cell);
  });
- tb.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const el=e.target;if(!el.dataset?.f)return;e.preventDefault();const n=el.closest('tr').nextElementSibling?.querySelector(`[data-f="${el.dataset.f}"]`);if(n)n.focus();else el.blur()});
+ // Teclado na grade: Enter e ↓ descem para o aro de baixo na mesma coluna (no mesmo pacote, se houver), ↑ sobe;
+ // ← e → passam para o campo vizinho da linha quando o cursor já está na ponta do número.
+ const goTo=el=>{if(!el||el.disabled)return false;el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'});return true};
+ const vert=(el,d)=>{let tr=el.closest('tr');const f=el.dataset.f,i=+(el.dataset.i||0);
+  while((tr=d>0?tr.nextElementSibling:tr.previousElementSibling)){const l=tr.querySelectorAll(`[data-f="${f}"]`);if(l.length&&goTo(l[Math.min(i,l.length-1)]))return true}return false};
+ tb.addEventListener('keydown',e=>{const el=e.target;if(!el.dataset?.f||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();if(!vert(el,1)&&e.key==='Enter')el.blur();return}
+  if(e.key==='ArrowUp'){e.preventDefault();vert(el,-1);return}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const v=el.value,a=el.selectionStart,b=el.selectionEnd;
+   const atEdge=e.key==='ArrowLeft'?(a===0&&b===0)||(a===0&&b===v.length):(a===v.length&&b===v.length)||(a===0&&b===v.length);
+   if(!atEdge)return;const all=[...el.closest('tr').querySelectorAll('input:not(:disabled)')],k=all.indexOf(el)+(e.key==='ArrowLeft'?-1:1);
+   if(all[k]){e.preventDefault();goTo(all[k])}}
+ });
  // aro ativo: a linha do campo em foco fica em evidência e o número vai para o topo; continua marcada até outro aro
  const setOn=tr=>{if(!tr||!tr.dataset.k)return;if(!tr.classList.contains('on')){tb.querySelector('tr.on')?.classList.remove('on');tr.classList.add('on')}
   $('#mAro').textContent=fmtA(aOf(tr.dataset.k));$('#mWhere').hidden=false};
@@ -598,7 +612,8 @@ function wire(){
  const ptb=$('#ptb');
  ptb.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-pw]'))return;let v=parse(el.value);if(v===undefined||v===0){el.classList.add('bad');return}el.classList.remove('bad');setPeso(P.mid,el.closest('tr').dataset.k,v);drawPesos()});
  ptb.addEventListener('click',e=>{const b=e.target.closest('[data-reset]');if(!b)return;setPeso(P.mid,b.closest('tr').dataset.k,null);drawPesos()});
- ptb.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('[data-pw]'))return;e.preventDefault();const n=e.target.closest('tr').nextElementSibling?.querySelector('[data-pw]');if(n)n.focus();else e.target.blur()});
+ ptb.addEventListener('keydown',e=>{if(!e.target.matches('[data-pw]')||!['Enter','ArrowDown','ArrowUp'].includes(e.key))return;e.preventDefault();
+  const tr=e.target.closest('tr'),n=(e.key==='ArrowUp'?tr.previousElementSibling:tr.nextElementSibling)?.querySelector('[data-pw]');if(n)goTo(n);else if(e.key==='Enter')e.target.blur()});
  ptb.addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
  ptb.addEventListener('focusout',()=>setTimeout(drawPesos,0));
  ptb.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b||b.disabled)return;

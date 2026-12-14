@@ -158,6 +158,12 @@ tr.z .tot b::before { content: ''; width: 6px; height: 6px; border-radius: 50%; 
   background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 7px; font-size: 14px;
 }
 .grid input:hover:not(:disabled) { border-color: var(--border-strong); }
+/* Contar: o cabeçalho da tabela (Aro, Estoque, Caixa…) fica preso logo abaixo do topo (modelo + aro + total) ao rolar.
+   --mh = altura do topo preso, medida pelo estoque.js. Linha de baixo por sombra, porque a borda some no sticky. */
+#v-contar .grid thead th { position: sticky; top: var(--mh, 80px); z-index: 1; background: var(--bg); border-bottom: 0; box-shadow: inset 0 -1px 0 var(--border); }
+/* ao andar pelas setas, o campo não some atrás do topo e do cabeçalho presos */
+.grid input { scroll-margin-top: 120px; scroll-margin-bottom: 16px; }
+#v-contar .grid input { scroll-margin-top: calc(var(--mh, 80px) + 44px); }
 .grid input:focus { background: var(--bg); border-color: var(--gold); }
 .grid input:disabled { background: transparent; border-color: transparent; color: var(--fg); opacity: 1; -webkit-text-fill-color: var(--fg); }
 .grid input.ped { width: 72px; }
