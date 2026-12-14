@@ -61,6 +61,13 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .grid input:disabled{background:transparent;border-color:transparent;color:var(--ink);opacity:1;-webkit-text-fill-color:var(--ink)}
 .grid input.ped{border-color:var(--gold)}
 .grid input.ped:disabled{border-color:transparent}
+
+.fw{display:flex;gap:4px;justify-content:flex-end;align-items:center}
+.fw input{flex:1 1 auto}
+.plus{flex:none;width:34px;min-height:42px;padding:0;border-radius:8px;border:1px solid var(--gold);background:var(--goldbg);color:var(--gold);font:inherit;font-weight:800;font-size:22px;line-height:1;cursor:pointer}
+.plus[hidden]{display:none}
+.grid input.add{display:block;margin:4px 0 0 auto;border-color:var(--gold);background:var(--bg)}
+small[data-pk]:empty{display:none}
 input.bad{outline:2px solid var(--zeroink)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:1px}
 .warn{display:inline-block;background:var(--zero);color:var(--zeroink);border-radius:4px;padding:0 5px;font-weight:800;font-size:12px;margin-left:4px}
@@ -108,6 +115,12 @@ textarea{width:100%;background:var(--soft);border:1px solid var(--line);border-r
 p.lead{max-width:70ch;color:var(--mut);margin:6px 0}
 .hide{display:none!important}
 @media(max-width:600px){
+ .plus{width:28px;font-size:20px}
+ .fw{gap:3px}
+ .grid td:last-child{width:52px}
+ .grid input.ped{max-width:52px}
+ .grid td:first-child{width:34px}
+ .tot small{font-size:12px}
  .grid th{font-size:12px;white-space:normal}
  .grid td{padding:5px 2px}
  .grid input{padding:7px 5px;min-height:40px}
@@ -235,6 +248,8 @@ const fmt=n=>nf.format(n);
 const fmtA=a=>String(a).replace('.',',');
 const clone=o=>JSON.parse(JSON.stringify(o??null));
 const parse=v=>{v=String(v).trim().replace(',','.');if(v==='')return null;const n=Number(v);return isFinite(n)&&n>=0?n:undefined};
+const r3=n=>Math.round(n*1000)/1000;
+const parseSum=v=>{const ps=String(v).split('+').map(s=>s.trim()).filter(s=>s!=='');if(!ps.length)return{t:null,l:null};const ns=ps.map(parse);if(ns.some(n=>n==null||n===undefined))return undefined;return{t:r3(ns.reduce((a,b)=>a+b,0)),l:ns.length>1?ns:null}};
 const qty=(g,w)=>g>0&&w>0?Math.floor(g/w+1e-9):0;
 const pad=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -297,7 +312,7 @@ function fail(e){
  else if(e?.code==='quota_exceeded'){status('err');note('O espaço do banco de dados acabou. Exclua contagens antigas (depois de baixar um backup).')}
  else{status('err');note('Não consegui salvar a última alteração. Confira a conexão e digite de novo o último valor.')}
 }
-function saveLocal(){clearTimeout(saveLocal.t);saveLocal.t=setTimeout(()=>{try{const counts={},items={};for(const c of Object.values(S.counts))if(!c.fixa){counts[c.id]=c;items[c.id]=S.items[c.id]||{}}localStorage.setItem(LK,JSON.stringify({counts,items,pesos:S.pesos}));status('local')}catch{status('err','Não foi possível salvar neste navegador')}},300)}
+function saveLocal(){{try{const counts={},items={};for(const c of Object.values(S.counts))if(!c.fixa){counts[c.id]=c;items[c.id]=S.items[c.id]||{}}localStorage.setItem(LK,JSON.stringify({counts,items,pesos:S.pesos}));status('local')}catch{status('err','Não foi possível salvar neste navegador')}}}
 function setRow(cid,mid,k,f,v){
  const it=S.items[cid]||(S.items[cid]={});const d=it[mid]||(it[mid]={rows:{}});d.rows||(d.rows={});(d.rows[k]||(d.rows[k]={}))[f]=v;
  persist('itens/'+cid+'__'+mid,{rows:{[k]:{[f]:v}}},()=>({c:cid,m:mid,ok:!!S.items[cid][mid].ok,rows:clone(S.items[cid][mid].rows)}));
@@ -394,7 +409,7 @@ function drawContar(c){
   drawn=sig;
   $('#th').innerHTML=`<tr><th>Aro</th><th>Estoque (g)</th><th>Caixa (g)</th>${P.av?'<th>Avulsas (un.)</th>':''}<th>Total</th><th>Pedido</th></tr>`;
   const inp=(f,a,lab,dis,cls)=>`<input data-f="${f}" inputmode="${f==='e'||f==='x'?'decimal':'numeric'}" autocomplete="off" enterkeyhint="next" aria-label="${lab} aro ${fmtA(a)}"${dis?' disabled':''}${cls?` class="${cls}"`:''}>`;
-  $('#tb').innerHTML=m.s.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"><td class="aro"><b>${fmtA(a)}</b></td><td>${inp('e',a,'Peso estoque',RW)}<small data-q="e"></small></td><td>${inp('x',a,'Peso caixa',RW)}<small data-q="x"></small></td>${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b><small data-pv></small></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
+  $('#tb').innerHTML=m.s.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"><td class="aro"><b>${fmtA(a)}</b></td>${['e','x'].map(f=>`<td><div class="fw">${inp(f,a,f==='e'?'Peso estoque':'Peso caixa',RW)}${RW?'':`<button type="button" class="plus" data-plus="${f}" hidden aria-label="Somar outro pacote (${f==='e'?'estoque':'caixa'}) no aro ${fmtA(a)}" title="Somar outro pacote">+</button>`}</div><small data-pk="${f}"></small><small data-q="${f}"></small></td>`).join('')}${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b><small data-pv></small></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
  }
  patchContar(c);
  const ok=!!S.items[c?.id]?.[m.id]?.ok;
@@ -409,6 +424,7 @@ function patchContar(c){
  for(const tr of tb.rows){
   const k=tr.dataset.k,x=rowOf(c,m.id,k);
   for(const el of tr.querySelectorAll('input'))if(el!==act){const v=x.r[el.dataset.f];el.value=v==null?'':String(v).replace('.',',');el.classList.remove('bad')}
+  for(const f of ['e','x']){const b=tr.querySelector(`[data-plus=${f}]`);if(b)b.hidden=x.r[f]==null||x.r[f]===0&&!x.r[f+'L'];const L=x.r[f+'L'];tr.querySelector(`[data-pk=${f}]`).textContent=Array.isArray(L)&&L.length>1?L.map(fmt).join(' + '):''}
   tr.querySelector('[data-q=e]').textContent=x.r.e!=null?'= '+x.qe:'';
   tr.querySelector('[data-q=x]').textContent=x.r.x!=null?'= '+x.qx:'';
   tr.querySelector('[data-t]').textContent=fmt(x.tot);
@@ -508,16 +524,16 @@ async function excel(){
  const c=cur(),msg=$('#rmsg');if(!c)return;msg.textContent='Montando o Excel…';
  try{if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch{msg.textContent='Não consegui carregar o gerador de Excel. Confira a internet.';return}
  const pv=loadedPrev(c);
- const head=['Categoria','Modelo','Aro','Peso médio (g)','Peso estoque (g)','Peso caixa (g)','Avulsas','Qtd estoque','Qtd caixa','Total'].concat(pv?['Anterior ('+pv.nome+')','Diferença']:[],['Pedido']);
+ const head=['Categoria','Modelo','Aro','Peso médio (g)','Peso estoque (g)','Peso caixa (g)','Pacotes estoque','Pacotes caixa','Avulsas','Qtd estoque','Qtd caixa','Total'].concat(pv?['Anterior ('+pv.nome+')','Diferença']:[],['Pedido']);
  const rows=[head],ped=[['Modelo','Aro','Total em estoque','Pedido']],res=[['Modelo','Total'].concat(pv?['Anterior','Diferença']:[],['Pedido'])];
  for(const m of CAT){const md=modOf(c,m.id);if(!md.done)continue;
   for(const s of m.s){const k=kOf(s[0]),x=rowOf(c,m.id,k),y=pv?rowOf(pv,m.id,k).tot:null;
-   rows.push([m.cat,m.name,s[0],x.w,x.r.e??'',x.r.x??'',x.r.u??'',x.qe,x.qx,x.tot].concat(pv?[y,x.tot-y]:[],[x.p||'']));
+   rows.push([m.cat,m.name,s[0],x.w,x.r.e??'',x.r.x??'',Array.isArray(x.r.eL)?x.r.eL.join(' + '):'',Array.isArray(x.r.xL)?x.r.xL.join(' + '):'',x.r.u??'',x.qe,x.qx,x.tot].concat(pv?[y,x.tot-y]:[],[x.p||'']));
    if(x.p)ped.push([m.name,s[0],x.tot,x.p])}
   const y=pv?modOf(pv,m.id).tot:null;res.push([m.name,md.tot].concat(pv?[y,md.tot-y]:[],[md.ped||'']))}
  const X=window.XLSX,wb=X.utils.book_new();
  const sh=(a,w)=>{const s=X.utils.aoa_to_sheet(a);s['!cols']=w.map(n=>({wch:n}));return s};
- X.utils.book_append_sheet(wb,sh(rows,[14,24,6,13,15,13,9,11,10,8,18,11,8]),'Contagem');
+ X.utils.book_append_sheet(wb,sh(rows,[14,24,6,13,15,13,16,16,9,11,10,8,18,11,8]),'Contagem');
  X.utils.book_append_sheet(wb,sh(res,[26,10,10,11,8]),'Por modelo');
  X.utils.book_append_sheet(wb,sh(ped,[26,6,16,8]),'Pedido');
  const out=X.write(wb,{bookType:'xlsx',type:'array'});
@@ -559,16 +575,35 @@ $('#banner').addEventListener('click',e=>{if(e.target.closest('[data-new]'))newC
 const tb=$('#tb');
 tb.addEventListener('input',e=>{const el=e.target,f=el.dataset.f;if(!f)return;const c=cur();if(!c)return;
  if(f==='p'?roP(c):roW(c))return;
- let v=parse(el.value);if(v===undefined){el.classList.add('bad');return}el.classList.remove('bad');
- if((f==='u'||f==='p')&&v!=null)v=Math.round(v);
- setRow(c.id,P.mid,el.closest('tr').dataset.k,f,v);patchContar(c);drawChips(c)});
+ const k=el.closest('tr').dataset.k;
+ if(f==='e'||f==='x'){const s=parseSum(el.value);if(s===undefined){el.classList.add('bad');return}el.classList.remove('bad');setRow(c.id,P.mid,k,f,s.t);setRow(c.id,P.mid,k,f+'L',s.l)}
+ else{let v=parse(el.value);if(v===undefined){el.classList.add('bad');return}el.classList.remove('bad');if(v!=null)v=Math.round(v);setRow(c.id,P.mid,k,f,v)}
+patchContar(c);drawChips(c)});
+tb.addEventListener('click',e=>{const b=e.target.closest('[data-plus]');if(!b)return;const c=cur();if(roW(c))return;const td=b.closest('td'),f=b.dataset.plus,k=b.closest('tr').dataset.k;
+ let a=td.querySelector('input.add');if(a){a.focus();return}
+ a=document.createElement('input');a.className='add';a.inputMode='decimal';a.autocomplete='off';a.placeholder='+ gramas';a.setAttribute('aria-label','Peso do outro pacote, em gramas');td.querySelector('.fw').after(a);a.focus();
+ let fim=false;const close=()=>{fim=true;a.remove()};
+ const ok=()=>{if(fim)return;const v=parse(a.value);if(!v){close();return}const r=S.items[c.id]?.[P.mid]?.rows?.[k]||{};const L=Array.isArray(r[f+'L'])?[...r[f+'L']]:(r[f]!=null&&r[f]!==0?[r[f]]:[]);L.push(v);
+  setRow(c.id,P.mid,k,f,r3(L.reduce((s,n)=>s+n,0)));setRow(c.id,P.mid,k,f+'L',L.length>1?L:null);close();patchContar(c);drawChips(c);b.focus()};
+ a.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();ok()}else if(ev.key==='Escape'){close();b.focus()}});
+ a.addEventListener('blur',()=>setTimeout(ok,0));
+});
 tb.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const el=e.target;if(!el.dataset?.f)return;e.preventDefault();const n=el.closest('tr').nextElementSibling?.querySelector(`[data-f="${el.dataset.f}"]`);if(n)n.focus();else el.blur()});
 tb.addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
 tb.addEventListener('focusout',()=>setTimeout(()=>patchContar(cur()),0));
 const ptb=$('#ptb');
 ptb.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-pw]'))return;let v=parse(el.value);if(v===undefined||v===0){el.classList.add('bad');return}el.classList.remove('bad');setPeso(P.mid,el.closest('tr').dataset.k,v);drawPesos()});
 ptb.addEventListener('click',e=>{const b=e.target.closest('[data-reset]');if(!b)return;setPeso(P.mid,b.closest('tr').dataset.k,null);drawPesos()});
-ptb.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('[data-pw]'))return;e.preventDefault();const n=e.target.closest('tr').nextElementSibling?.querySelector('[data-pw]');if(n)n.focus();else e.target.blur()});
+ptb.addEventListener('click',e=>{const b=e.target.closest('[data-plus]');if(!b)return;const c=cur();if(roW(c))return;const td=b.closest('td'),f=b.dataset.plus,k=b.closest('tr').dataset.k;
+ let a=td.querySelector('input.add');if(a){a.focus();return}
+ a=document.createElement('input');a.className='add';a.inputMode='decimal';a.autocomplete='off';a.placeholder='+ gramas';a.setAttribute('aria-label','Peso do outro pacote, em gramas');td.querySelector('.fw').after(a);a.focus();
+ let fim=false;const close=()=>{fim=true;a.remove()};
+ const ok=()=>{if(fim)return;const v=parse(a.value);if(!v){close();return}const r=S.items[c.id]?.[P.mid]?.rows?.[k]||{};const L=Array.isArray(r[f+'L'])?[...r[f+'L']]:(r[f]!=null&&r[f]!==0?[r[f]]:[]);L.push(v);
+  setRow(c.id,P.mid,k,f,r3(L.reduce((s,n)=>s+n,0)));setRow(c.id,P.mid,k,f+'L',L.length>1?L:null);close();patchContar(c);drawChips(c);b.focus()};
+ a.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();ok()}else if(ev.key==='Escape'){close();b.focus()}});
+ a.addEventListener('blur',()=>setTimeout(ok,0));
+});
+tb.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('[data-pw]'))return;e.preventDefault();const n=e.target.closest('tr').nextElementSibling?.querySelector('[data-pw]');if(n)n.focus();else e.target.blur()});
 ptb.addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
 ptb.addEventListener('focusout',()=>setTimeout(drawPesos,0));
 $('#wMode').addEventListener('change',()=>{const c=cur();if(c)$('#wa').value=waText(c,$('#wMode').value)});
