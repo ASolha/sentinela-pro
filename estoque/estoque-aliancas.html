@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estoque de alianças</title>
+<meta name="claude:search" content="Sistema de contagem de estoque de alianças por peso: escolha o modelo, digite o peso do estoque e da caixa de cada aro e a quantidade sai calculada pela média de peso de cada aro. Gera o resumo para o pedido em texto para WhatsApp e em Excel, guarda o histórico de contagens e a tabela de pesos médios. Um inventário em forma de aplicativo, no lugar de uma planilha.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1512);--ink:light-dark(#13201a,#e8eeea);--mut:light-dark(#5b6a63,#9db0a7);--line:light-dark(#e1e7e3,#22332b);--soft:light-dark(#f2f6f3,#13221b);--band:light-dark(#0e3b2e,#072117);--gold:light-dark(#8f6b10,#dcb75c);--goldbg:light-dark(#fbefcc,#2e250f);--pri:light-dark(#0e3b2e,#dcb75c);--prink:light-dark(#fff,#10190f);--zero:light-dark(#ffe0e8,#3b1821);--zeroink:light-dark(#9b1c3a,#ffa3b8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+header{background:var(--band);color:#fff}
+.top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding-block:14px 6px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:800;font-size:21px;line-height:1.1}
+.brand svg{flex:none}
+.cnt{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cnt label{font-size:13px;color:#cfe0d8}
+.cnt select{font:inherit;font-weight:700;font-size:16px;background:#164a3a;color:#fff;border:1px solid #2f6b57;border-radius:8px;padding:8px 10px;min-height:44px;max-width:72vw}
+.save{font-size:13px;color:#cfe0d8;display:flex;align-items:center;gap:6px}
+.save::before{content:"";width:8px;height:8px;border-radius:50%;background:#7fd1a8}
+.save[data-s=pend]::before{background:#dcb75c}.save[data-s=err]::before,.save[data-s=ro]::before{background:#ff8fa6}.save[data-s=local]::before{background:#9fc2ff}.save[data-s=load]::before{background:#888}
+nav.tabs{display:flex;gap:2px;overflow-x:auto}
+nav.tabs button{flex:none;background:none;border:0;color:#bcd3c8;font:inherit;font-weight:700;padding:10px 14px 12px;border-bottom:3px solid transparent;min-height:44px;white-space:nowrap;cursor:pointer}
+nav.tabs button[aria-selected=true]{color:#fff;border-color:#dcb75c}
+main{padding-block:18px 60px}
+h2{font-size:clamp(28px,5vw,40px);line-height:1.05;margin:0;font-weight:800}
+h3{font-size:20px;margin:28px 0 8px}
+.note{background:var(--goldbg);border-radius:10px;padding:10px 14px;font-size:15px;margin:10px 0}
+.note:empty{display:none}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.chip{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:42px;white-space:nowrap;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.chip small{font-weight:500;color:var(--mut);margin-left:8px}
+.chip.ok small::before{content:"✓ ";color:var(--gold);font-weight:800}
+.chip[aria-pressed=true]{background:var(--pri);color:var(--prink);border-color:var(--pri)}
+.chip[aria-pressed=true] small{color:inherit;opacity:.8}
+.chip[aria-pressed=true].ok small::before{color:inherit}
+#cats .chip{font-size:14px;min-height:36px;padding:6px 12px;background:var(--soft);border-color:transparent}
+#cats .chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.mhead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px;margin:14px 0 6px}
+.big{background:var(--goldbg);border-radius:10px;padding:6px 14px;text-align:right}
+.big b{font-size:34px;line-height:1.1;font-weight:800;display:block}
+.big span{font-size:13px;color:var(--mut)}
+table.grid{width:100%;border-collapse:collapse;margin-top:6px}
+.grid th{font-size:13px;font-weight:600;color:var(--mut);text-align:right;padding:6px 4px;border-bottom:2px solid var(--ink);white-space:nowrap}
+.grid th:first-child{text-align:left}
+.grid td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:right;vertical-align:top}
+.grid td:first-child{text-align:left}
+.grid small{display:block;color:var(--mut);font-size:13px;line-height:1.3;min-height:1.3em}
+.aro b{font-size:19px}
+.tot b{font-size:19px;display:block;line-height:1.6}
+tr.z .tot b{color:var(--zeroink)}tr.z .tot{background:var(--zero)}
+.grid tfoot td{border:0;border-top:2px solid var(--ink);font-weight:800;font-size:17px;padding-top:8px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
+.grid input{width:100%;max-width:110px;background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:right;min-height:42px}
+.grid input:disabled{background:transparent;border-color:transparent;color:var(--ink);opacity:1;-webkit-text-fill-color:var(--ink)}
+.grid input.ped{border-color:var(--gold)}
+.grid input.ped:disabled{border-color:transparent}
+input.bad{outline:2px solid var(--zeroink)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.warn{display:inline-block;background:var(--zero);color:var(--zeroink);border-radius:4px;padding:0 5px;font-weight:800;font-size:12px;margin-left:4px}
+.btn{font:inherit;font-weight:700;font-size:15px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn.pri{background:var(--pri);color:var(--prink);border-color:var(--pri)}
+.btn[aria-pressed=true]{background:var(--goldbg);border-color:var(--gold)}
+.btn:disabled{opacity:.5;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+.actions select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 10px;min-height:44px}
+.navm{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:16px}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--pri)}
+.msg{font-size:15px;color:var(--gold);font-weight:600;min-height:1.5em;margin:4px 0}
+textarea{width:100%;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px;line-height:1.45;resize:vertical}
+.banner{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--soft);border-left:4px solid var(--gold);border-radius:8px;padding:12px 14px;margin:8px 0}
+.banner:empty{display:none}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;margin:16px 0}
+.kpi{border-top:2px solid var(--ink);padding-top:6px}
+.kpi b{font-size:32px;font-weight:800;display:block;line-height:1.15}
+.kpi span{font-size:14px;color:var(--mut)}
+.kpi.key{background:var(--goldbg);border-radius:0 0 10px 10px;padding:6px 12px 10px}
+.rm{padding:14px 0;border-bottom:1px solid var(--line)}
+.rm header{all:unset;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:baseline;margin-bottom:8px}
+.rm header b{font-size:18px}
+.rm header span{color:var(--mut);font-size:14px}
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:4px}
+.cell{background:var(--soft);border-radius:6px;padding:3px 2px;text-align:center;line-height:1.25}
+.cell span{display:block;font-size:12px;color:var(--mut)}
+.cell b{font-size:16px}
+.cell i{display:block;font-style:normal;font-size:12px;font-weight:700;color:var(--gold)}
+.cell.z{background:var(--zero)}.cell.z b{color:var(--zeroink)}
+.cell.p{box-shadow:inset 0 0 0 2px var(--gold)}
+.miss{color:var(--mut);font-size:15px}
+.clist{width:100%;border-collapse:collapse}
+.clist td,.clist th{padding:10px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.clist th{font-size:13px;color:var(--mut);font-weight:600;border-bottom:2px solid var(--ink)}
+.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:13px;font-weight:700;background:var(--soft)}
+.pill.aberta{background:var(--goldbg);color:var(--gold)}
+.pill.enviada{background:var(--pri);color:var(--prink)}
+.newc{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:var(--soft);padding:14px;border-radius:12px;margin:14px 0}
+.newc label{display:flex;flex-direction:column;font-size:13px;color:var(--mut);gap:4px;flex:1 1 180px}
+.newc input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px}
+.row-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.row-acts .btn{padding:6px 12px;min-height:40px;font-size:14px}
+p.lead{max-width:70ch;color:var(--mut);margin:6px 0}
+.hide{display:none!important}
+@media(max-width:600px){
+ .grid th{font-size:12px;white-space:normal}
+ .grid td{padding:5px 2px}
+ .grid input{padding:7px 5px;min-height:40px}
+ .aro b,.tot b{font-size:17px}
+ .big b{font-size:28px}
+ table{font-size:13px}
+ .stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}
+ .stack tr{border-bottom:1px solid var(--line)}
+}
+@media(prefers-reduced-motion:no-preference){.chip,.btn{transition:background .15s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+ <div class="wrap top">
+  <div class="brand"><svg width="34" height="26" viewBox="0 0 34 26" aria-hidden="true"><circle cx="12" cy="13" r="9" fill="none" stroke="#dcb75c" stroke-width="3.2"/><circle cx="22" cy="13" r="9" fill="none" stroke="#f4dc95" stroke-width="3.2"/></svg>Estoque de alianças</div>
+  <div class="cnt"><label for="selC">Contagem</label><select id="selC"></select><span class="save" id="save" data-s="load">Carregando…</span></div>
+ </div>
+ <nav class="wrap tabs" aria-label="Seções">
+  <button data-tab="contar">Contar</button>
+  <button data-tab="resumo">Resumo p/ Bruno</button>
+  <button data-tab="pesos">Pesos médios</button>
+  <button data-tab="contagens">Contagens e backup</button>
+ </nav>
+</header>
+<main class="wrap">
+ <p class="note" id="note"></p>
+ <div id="picker">
+  <div class="chips" id="cats" aria-label="Categoria"></div>
+  <div class="chips" id="mods" aria-label="Modelo"></div>
+ </div>
+
+ <section id="v-contar">
+  <div class="banner" id="banner"></div>
+  <div class="mhead"><div><h2 id="mName"></h2><p class="lead" id="mInfo"></p></div><div class="big"><b id="mTot">0</b><span id="mPrev">alianças</span></div></div>
+  <p class="note" id="mNote"></p>
+  <table class="grid" id="tbl"><thead id="th"></thead><tbody id="tb"></tbody><tfoot id="tf"></tfoot></table>
+  <div class="navm">
+   <button class="btn" id="prevM">← Anterior</button>
+   <button class="btn" id="okM" aria-pressed="false">Modelo conferido</button>
+   <label class="chk"><input type="checkbox" id="showAv">Unidades avulsas</label>
+   <button class="btn pri" id="nextM">Próximo modelo →</button>
+  </div>
+ </section>
+
+ <section id="v-resumo" class="hide">
+  <div id="rhead"></div>
+  <div class="actions">
+   <select id="wMode" aria-label="Tipo de texto"><option value="full">Texto com o estoque completo</option><option value="ped">Texto só com o pedido</option></select>
+   <button class="btn pri" id="bCopy">Copiar texto para WhatsApp</button>
+   <button class="btn" id="bXls">Baixar Excel</button>
+   <button class="btn" id="bSent"></button>
+  </div>
+  <p class="msg" id="rmsg" role="status"></p>
+  <textarea id="wa" rows="7" readonly aria-label="Texto para enviar"></textarea>
+  <div id="rmods"></div>
+ </section>
+
+ <section id="v-pesos" class="hide">
+  <div class="mhead"><div><h2 id="pName"></h2><p class="lead">Peso médio de uma aliança, em gramas. É o número que divide o peso da balança. Mudar aqui vale para as contagens abertas; contagens enviadas guardam os pesos da época. Apagar o campo volta ao valor da planilha.</p></div></div>
+  <p class="note" id="pNote"></p>
+  <table class="grid" id="ptbl"><thead><tr><th>Aro</th><th>Peso médio (g)</th><th>Na planilha</th><th>Ref.</th><th></th></tr></thead><tbody id="ptb"></tbody></table>
+ </section>
+
+ <section id="v-contagens" class="hide">
+  <h2>Contagens</h2>
+  <form class="newc" id="fNew">
+   <label>Nome da contagem<input id="nNome" required maxlength="60"></label>
+   <label>Data<input id="nData" type="date" required></label>
+   <button class="btn pri">Começar nova contagem</button>
+  </form>
+  <div class="scroll"><table class="clist stack" id="clist"></table></div>
+  <h3>Cópia de segurança</h3>
+  <p class="lead" id="bakInfo"></p>
+  <div class="actions">
+   <button class="btn" id="bBak">Baixar backup (.json)</button>
+   <label class="btn" for="fRest">Restaurar de um backup</label><input type="file" id="fRest" accept=".json,application/json" class="hide">
+  </div>
+  <div class="banner" id="restMsg"></div>
+ </section>
+</main>
+<script>
+{
+const CAT=[{"id":"4mm-original","cat":"4mm","name":"4mm Original","s":[[10,5.4,null,78],[11,5.4,null,137],[12,5.5,null,423],[13,5.8,null,458],[14,5.8,138,558,5.75],[15,6,210,467,6.25],[16,6,397,618,6.75],[17,6.2,416,568,7.25],[18,6.2,581,459,7.5],[19,6.4,852,217,8],[20,6.4,808,379,8.5],[21,6.6,817,402],[22,6.5,331,692,9.25],[23,6.7,542,291,9.5],[24,6.5,252,522,10],[25,6.6,422,288,10.5],[26,6.8,452,448,10.75],[27,6.7,216,304,11],[28,7,222,206],[29,7.4,null,450],[30,7.4,null,334],[31,7.4,null,198],[32,7.7,null,80],[33,7.7,null,99],[34,7.7,null,96],[35,7.9,null,93]]},
+{"id":"4mm-chan","cat":"4mm","name":"4mm Chan","s":[[10,5,null,78],[11,5.5,null,68],[12,5.6,null,206],[13,5.8,null,203],[14,5.8,null,282,5.75],[15,6,null,270],[16,6.2,null,433,6.75],[17,6.2,null,638,7.25],[18,6.2,null,644,7.5],[19,6.5,289,365,8],[20,6.5,null,649,8.5],[21,6.7,292,443],[22,6.8,null,492,9.25],[23,6.8,481,211,9.5],[24,7,null,320,10],[25,7.1,null,412,10.5],[26,7,null,596,10.75],[27,7.2,194,390],[28,7.4,null,256],[29,7.4,null,135],[30,7.5,null,155],[31,7.6,null,169],[32,7.9,null,57],[33,8.2,null,55],[34,8.2,null,81],[35,8]]},
+{"id":"4mm-friso","cat":"4mm","name":"4mm Friso","s":[[10,5.2,282,151],[11,5.5,null,107],[12,5.6,null,324],[13,5.7,null,360],[14,5.8,387,212,5.75],[15,5.8,231,501,6.25],[16,6.1,718,315,6.75],[17,6.2,578,453,7],[18,6.1,1026,283,7.5],[19,6.3,608,467,8],[20,6.3,1002,423,8.5],[21,6.4,null,614,8.75],[22,6.4,619,285,9.25],[23,6.5,796,264,9.5],[24,6.7,344,529,10],[25,6.8,361,497,10.5],[26,7,555,500,10.75],[27,7,137,481,11.25],[28,7.3,380,131,11.75],[29,7.5,null,391],[30,7.5,null,409],[31,7.5,null,242],[32,7.8,null,162],[33,8,null,103],[34,8,null,131],[35,8.1,null,51]]},
+{"id":"4mm-reta","cat":"4mm","name":"4mm Reta","s":[[10,5.2,null,8],[11,5.4],[12,5.6],[13,5.6],[14,5.8,null,51],[15,5.8,null,149],[16,6,null,94],[17,6.1,null,113],[18,6.1,null,26],[19,6.3,null,121],[20,6.3,null,162],[21,6.4,null,28],[22,6.6,null,29],[23,6.6,null,36],[24,6.7,null,15],[25,7.2,null,69],[26,7,null,30],[27,7,null,31],[28,7.2,null,216],[29,7.5,null,364],[30,7.5,null,31],[31,7.5,null,81],[32,7.7,null,10],[33,7.9,null,108],[34,8,null,128],[35,8.1,null,28]]},
+{"id":"6mm-original","cat":"6mm","name":"6mm Original","note":"Na planilha, os aros 29, 31 e 33 usavam o peso de outro aro na fórmula (erro de digitação). Aqui foi corrigido.","s":[[10,8,null,70],[11,8,null,72],[12,8.2,null,251],[13,8.2,null,65],[14,8.1,null,406],[15,8.5,567,37],[16,8.6,756,277],[17,8.9,663,360],[18,9.2,685,577],[19,9,1605,268],[20,9.4,406,582],[21,9.5,1232,26],[22,9.8,1145,285],[23,9.8,1985,118],[24,9.9,941,32],[25,9.5,608,646],[26,10,1440,443],[27,10,285,720],[28,10,1781,632],[29,10,181,423],[30,10.2,null,571],[31,10.6,null,320],[32,10.7,null,163],[33,10.7,null,173],[34,11,null,110],[35,11.2,null,125]]},
+{"id":"6mm-chan","cat":"6mm","name":"6mm Chan","note":"Na planilha, os aros 29, 31 e 33 usavam o peso de outro aro na fórmula (erro de digitação). Aqui foi corrigido.","s":[[10,8,null,99],[11,8,null,82],[12,8.2,null,174],[13,8.2,null,261],[14,8.1,null,218],[15,8.5,217,187],[16,8.6,144,429],[17,8.9,831,80],[18,9.2,285,606],[19,9,null,706],[20,9.4,288,417],[21,9.5,null,737],[22,9.8,216,539],[23,9.8,null,719],[24,9.9,561,277],[25,9.5,243,464],[26,10,288,441],[27,10,518,84],[28,10,null,281],[29,10,null,277],[30,10.2,null,90],[31,10.6,null,153],[32,10.7],[33,10.7,null,137],[34,11,null,58],[35,11.2,null,26]]},
+{"id":"6mm-friso","cat":"6mm","name":"6mm Friso","note":"Na planilha, a fórmula deste modelo (aros 14 a 35) dividia pelo peso da linha de baixo — ex.: aro 14 usava 8,9 g em vez de 9,2 g. Aqui vale o peso escrito na linha de cada aro. Confira.","s":[[10,8,null,209],[11,8,153,74],[12,8.1,162,321],[13,9.2,384,211],[14,9.2,380,454],[15,8.9,721,414],[16,9.3,1206,584],[17,9.3,1305,733],[18,9.6,1539,468],[19,9.8,1491,555],[20,9.9,1344,500],[21,10,1629,480],[22,10.1,999,510],[23,10.3,829,680],[24,10.5,826,530],[25,10.6,622,710],[26,10.7,565,334],[27,11,775,464],[28,11.2,644,406],[29,11.2,350,258],[30,11.6,null,440],[31,11.5,null,408],[32,11,null,431],[33,11.9,null,175],[34,12,null,112],[35,12.8,null,148]]},
+{"id":"6mm-reta","cat":"6mm","name":"6mm Reta","s":[[10,8,null,10],[11,8,null,45],[12,8.1,null,88],[13,9.2,null,135],[14,8.9,null,212],[15,9.3,null,103],[16,9.3,null,206],[17,9.6,null,220],[18,9.8,null,336],[19,9.9,null,265],[20,10,null,224],[21,10.1,null,307],[22,10.3,null,274],[23,10.5,null,319],[24,10.6,null,333],[25,10.7,null,282],[26,11,null,438],[27,11.2,null,217],[28,11.2,null,168],[29,11.6,null,80],[30,11.5,null,59],[31,11,null,104],[32,11.9,null,12],[33,12,null,50],[34,12.8,null,62],[35,12.6,null,67]]},
+{"id":"6mm-friso-prata","cat":"6mm","name":"6mm Friso Prata","s":[[10,8,null,32],[11,7.6,null,56],[12,7.9,null,41],[13,8,null,25],[14,8.3,null,69],[15,8.5,null,44],[16,8.8,null,98],[17,8.6,null,29],[18,8.8],[19,9],[20,9],[21,9.5],[22,9.5],[23,9.8,null,78],[24,9.7],[25,9.9,null,52],[26,10,null,65],[27,10,null,124],[28,10.5,null,44],[29,10.66],[30,10.5],[31,11],[32,10.66],[33,11.2],[34,11.6,null,47],[35,11.8]]},
+{"id":"8mm-originale","cat":"8mm","name":"8mm Originale","m4":1,"s":[[10,49,null,53],[11,48,null,152],[12,62,null,157],[13,49,null,249],[14,53,null,350],[15,54,null,792],[16,53,382,538],[17,55,852,565],[18,51,764,667],[19,57,647,697],[20,54,1583,417],[21,58,662,685],[22,61,1682,316],[23,61,1526,511],[24,58,478,698],[25,56,546,218],[26,61,396,725],[27,60,318,623],[28,64,null,590],[29,62,null,615],[30,63,null,540],[31,64,null,167],[32,65,null,146],[33,69,null,412],[34,68,null,124],[35,73,null,173]]},
+{"id":"8mm-chanfrado","cat":"8mm","name":"8mm Chanfrado","m4":1,"s":[[10,48,null,118],[11,49,null,14],[12,51,null,222],[13,48,null,243],[14,53,null,508],[15,52,null,236],[16,53,203,258],[17,55,952,320],[18,54,null,710],[19,53,null,591],[20,55,208,615],[21,55,218,480],[22,53,1034,344],[23,58,589,614],[24,58,null,135],[25,59,313,534],[26,60,null,459],[27,61,null,330],[28,64,null,515],[29,61,null,367],[30,64,null,333],[31,66,null,313],[32,63,null,82],[33,68,null,172],[34,68,null,48],[35,70,null,58]]},
+{"id":"8mm-reta","cat":"8mm","name":"8mm Reta","m4":1,"note":"Na planilha, a caixa do aro 10 (359 g) estava com quantidade 0 fixa, sem fórmula. Aqui é calculada.","s":[[10,44,null,359],[11,47,null,59],[12,45,null,200],[13,46,null,270],[14,46,null,259],[15,48,null,294],[16,48,null,505],[17,50,235,233],[18,49,187,234],[19,55,347,184],[20,50,337,107],[21,53,356,277],[22,52,299,177],[23,53,null,70],[24,55,499,609],[25,57,206,514],[26,56,147,114],[27,56,76,536],[28,58,null,383],[29,59,null,241],[30,58,null,108],[31,61,null,45],[32,54],[33,61,null,144],[34,65,null,77],[35,65,null,117]]},
+{"id":"8mm-friso","cat":"8mm","name":"8mm Friso","m4":1,"s":[[10,49,null,50],[11,52,null,117],[12,48,null,38],[13,49,null,50],[14,49],[15,50],[16,52,null,122],[17,50,null,38],[18,52,null,17],[19,55,null,30],[20,56,null,131],[21,57,null,198],[22,57,null,154],[23,56,null,16],[24,56,null,840],[25,59,null,47],[26,60,null,79],[27,61,null,162],[28,63],[29,63,null,407],[30,65,null,120],[31,66],[32,64],[33,66],[34,70,null,177],[35,70,null,306]]},
+{"id":"10mm-originale","cat":"10mm","name":"10mm Originale","s":[[10,16,null,105],[11,16.5,null,121],[12,16.1],[13,16.3,null,533],[14,16.3,null,257],[15,16.3],[16,17.3,673,911],[17,16.9,814,156],[18,18.2,2700,148],[19,17.9,807,780],[20,19,292,649],[21,19.1,932,304],[22,19.3,599,528],[23,18.9,859,562],[24,20,643,818],[25,19.3,1708,255],[26,19.8,780,678],[27,19.7,591,455],[28,20.2,757,102],[29,20.8,550,263],[30,20.3,138,420],[31,20.1,136,294],[32,20.9,null,324],[33,22.5,125,115],[34,22.3,null,177],[35,22.3,null,213]]},
+{"id":"senhor-dos-aneis-dourado","cat":"Senhor dos Anéis","name":"Senhor dos Anéis dourado","s":[[10,10.8,null,89],[11,10,null,390],[12,11.9,null,398],[13,11.7],[14,11.8,null,743],[15,12,null,1044],[16,12.9],[17,12.5,523,354],[18,12.5,null,639],[19,12.5,null,129],[20,13,453,285],[21,13.4,null,70],[22,13,null,null,9.25],[23,13.8,1071],[24,13.6,null,311],[25,13.8,null,529],[26,14.5,null,679],[27,14.6,null,123],[28,14.25,null,177],[29,14.9,null,1015],[30,15.6],[31,16.5,null,568],[32,15.55,476,273],[33,15.6],[34,15,null,239],[35,15.8,null,112]]},
+{"id":"senhor-dos-aneis-preto","cat":"Senhor dos Anéis","name":"Senhor dos Anéis preto","note":"Na planilha, a fórmula deste modelo (aros 18 a 35) dividia pelo peso da linha de baixo — ex.: aro 18 usava 13,0 g em vez de 13,1 g. Aqui vale o peso escrito na linha de cada aro. Confira.","s":[[10,11,null,69],[11,10.3,null,197],[12,12,175,254],[13,12.5,null,103],[14,11.6,61,523],[15,12.3,212,275],[16,13,null,339],[17,12.7,null,487],[18,13.1,507,521],[19,13,null,430],[20,14.4,351,428],[21,13.1,727,17],[22,13.5],[23,14.9,794,224],[24,13.9,null,114],[25,14.4,104,171],[26,14],[27,14.2,168,89],[28,15.5,null,385],[29,14.4],[30,13.6,null,284],[31,15.5,null,127],[32,15.9,null,127],[33,15.125,80],[34,16.1,null,147],[35,16.11]]},
+{"id":"senhor-dos-aneis-prata","cat":"Senhor dos Anéis","name":"Senhor dos Anéis prata","s":[[10,11.3,null,90],[11,11.5,null,546],[12,11.8,null,24],[13,11.8,null,128],[14,13,null,531],[15,12.1,null,655],[16,12.6],[17,12.7,null,381],[18,12.5,null,402],[19,13.1],[20,13.2,null,377],[21,13.2,null,697],[22,14.7],[23,14,null,360],[24,13.7],[25,14,null,293],[26,14.33,null,362],[27,15.9],[28,14.5,null,361],[29,15.9,null,298],[30,15.5,null,267],[31,16.4,null,400],[32,15],[33,17.5,null,331],[34,17,null,163],[35,16.8,null,187]]},
+{"id":"4mm-original-pedra","cat":"4mm Pedra","name":"4mm Original Pedra","s":[[10,5.2,null,43],[11,5.5,null,49],[12,5.6,null,101],[13,5.7,null,383],[13.5,5.7,null,74],[14,5.8,null,243],[15,5.8,null,157],[16,6.1,null,196],[17,6.2,null,216],[18,6.1,null,435],[19,6.3,null,87],[20,6.3,null,157],[21,6.4,null,60],[22,6.5,null,166],[23,6.5,null,94],[24,6.7,null,35],[25,6.8,null,50],[26,7,null,84],[29,7,null,15]]},
+{"id":"4mm-chan-pedra","cat":"4mm Pedra","name":"4mm Chan Pedra","s":[[10,5.2,null,13],[11,5.5,null,34],[12,5.6],[13,5.7,null,162],[14,5.8,null,13],[15,5.8,null,86],[16,6.1,null,38],[17,6.2,null,31],[18,6.1,null,65],[19,6.3],[20,6.3,null,79],[21,6.4,null,67],[22,6.5,null,90],[23,6.5,null,66],[24,6.7,null,50],[25,6.8,null,162],[26,1,null,76]]},
+{"id":"4mm-reta-pedra","cat":"4mm Pedra","name":"4mm Reta Pedra","s":[[10,5.2,null,48],[11,5.5,null,81],[12,5.6,null,55],[13,5.7,null,106],[14,5.8,null,76],[15,5.8,null,109],[16,6.1,null,123],[17,6.2,null,104],[18,6.1,null,81],[19,6.3,null,63],[20,6.3,null,50],[21,6.4,null,56],[22,6.5,null,93],[23,6.5,null,63],[24,6.7,null,75],[25,6.8,null,104],[26,1,null,23]]},
+{"id":"4mm-friso-pedra","cat":"4mm Pedra","name":"4mm Friso Pedra","s":[[10,5.2],[11,5.5,null,11],[12,5.6,null,47],[13,5.7,null,51],[14,5.8],[15,5.8],[16,6.1],[17,6.2],[18,6.1],[19,6.3],[20,6.3],[21,6.4,null,76],[22,6.5,null,34],[23,6.5,null,63],[24,6.7,null,36],[25,6.8],[26,7,null,56]]},
+{"id":"6mm-original-pedra","cat":"6mm Pedra","name":"6mm Original Pedra","s":[[10,8.5,null,62],[11,8.8,null,79],[12,9.2,null,204],[13,9.5,null,309],[14,9.1,null,272],[15,9.5,null,317],[16,9.7,null,251],[17,9.8],[18,10,null,219],[19,10,null,221],[20,10.1,null,147],[21,10,null,276],[22,10.6,null,146],[23,10.5,null,119],[24,10.1,null,117],[25,10.6,null,131],[26,11.2,null,107]]},
+{"id":"6mm-chan-pedra","cat":"6mm Pedra","name":"6mm Chan Pedra","s":[[10,8,null,41],[11,8,null,89],[12,8.2,null,98],[13,8.2,null,77],[14,8.1,null,92],[15,8.5],[16,8.6,null,184],[17,8.9,null,102],[18,9.2,null,57],[19,9,null,132],[20,9.4,null,98],[21,9.5,null,13],[22,9.8],[23,9.8],[24,9.9],[25,9.5],[26,10,null,35]]},
+{"id":"6mm-friso-pedra","cat":"6mm Pedra","name":"6mm Friso Pedra","s":[[10,8,null,48],[11,8,null,40],[12,8,null,153],[13,8.2,null,18],[14,7.9,null,199],[15,8.5,null,150],[16,8.3],[17,8.4],[18,8.8],[19,8.5],[20,8.8],[21,9.5,null,31],[22,9.1],[23,9.5],[24,9.4],[25,9.5,null,20],[26,10.1,null,52]]},
+{"id":"6mm-reta-pedra","cat":"6mm Pedra","name":"6mm Reta Pedra","s":[[10,8,null,62],[11,8,null,71],[12,8.1,null,147],[13,9.2,null,192],[14,8.9,null,244],[15,9.3,null,262],[16,9.3,null,148],[17,9.6,null,357],[18,9.8,null,159],[19,9.9,null,150],[20,10,null,90],[21,10.1,null,89],[22,10.3,null,100],[23,10.5,null,92],[24,10.6,null,132],[25,10.7,null,174],[26,11,null,132]]},
+{"id":"8mm-originale-pedra","cat":"8mm-10mm Pedra","name":"8mm Originale Pedra","s":[[10,11,null,98],[11,11.8,null,84],[12,12.1,null,361],[13,12.5,null,394],[14,12.5,null,266],[15,12.2,null,434],[16,13.2,432,381],[17,13.4,293,420],[18,13.8,210,374],[19,13.4,214,431],[20,13.5,null,322],[21,14,null,65],[22,14.3,null,132],[23,14.5,null,181],[24,14.1,null,149],[25,14,null,55],[26,14,null,48]]},
+{"id":"8mm-chanfrado-pedra","cat":"8mm-10mm Pedra","name":"8mm Chanfrado Pedra","s":[[10,12.1,null,194],[11,12.6,null,149],[12,12.2,null,295],[13,12.4,null,291],[14,12.9,null,462],[15,12.9,null,316],[16,13.4,null,280],[17,13.6,null,529],[18,13.4,null,416],[19,12.5,null,445],[20,14.1,null,410],[21,14.5,null,448],[22,14.8,null,314],[23,14.9,null,243],[24,15.1,null,54],[25,15,null,150],[26,14.4]]},
+{"id":"8mm-reto-pedra","cat":"8mm-10mm Pedra","name":"8mm Reto Pedra","s":[[10,10.7,null,113],[11,11.6,null,119],[12,12,null,221],[13,11.9,null,222],[14,13,null,120],[15,12.6,null,213],[16,12,null,125],[17,12.4,null,199],[18,13.3,null,270],[19,13.1,null,154],[20,13.8,null,149],[21,13.2,null,155],[22,14,null,140],[23,13.9,null,124],[24,14,null,113],[25,13.8,null,483],[26,14.3,null,224]]},
+{"id":"8mm-friso-pedra","cat":"8mm-10mm Pedra","name":"8mm Friso Pedra","s":[[10,12.1,null,108],[11,12.6,null,73],[12,12.2,null,195],[13,12.4,null,163],[14,12.9,null,422],[15,12.9,null,325],[16,13.4,null,119],[17,13.6,null,108],[18,13.4,null,539],[19,12.5,null,392],[20,14.1,null,240],[21,14.5,null,435],[22,14.8,null,237],[23,14.9,null,234],[24,15.1,null,105],[25,15,null,75],[26,14.4,null,80]]},
+{"id":"10mm-originale-pedra","cat":"8mm-10mm Pedra","name":"10mm Originale Pedra","s":[[10,15.3,null,51],[11,14.5,null,177],[12,16.1],[13,16],[14,18,null,136],[15,16.6],[16,17.2,null,54],[17,17],[18,17.3],[19,17.9,null,136],[20,17.6],[21,18,null,175],[22,18.6,null,182],[23,18.4,null,313],[24,19,null,114],[25,17.5,null,82],[26,19,null,118]]}];
+const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const CATS=[...new Set(CAT.map(m=>m.cat))];
+const BY={},ORIG={};
+const kOf=a=>String(a).replace('.','_');
+CAT.forEach(m=>{BY[m.id]=m;ORIG[m.id]={};m.s.forEach(r=>{ORIG[m.id][kOf(r[0])]=r[1]==null?null:(m.m4?r[1]/4:r[1])})});
+const JUL='jul2026',LK='estoque-aliancas:v1',PK='estoque-aliancas:prefs';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
+const fmt=n=>nf.format(n);
+const fmtA=a=>String(a).replace('.',',');
+const clone=o=>JSON.parse(JSON.stringify(o??null));
+const parse=v=>{v=String(v).trim().replace(',','.');if(v==='')return null;const n=Number(v);return isFinite(n)&&n>=0?n:undefined};
+const qty=(g,w)=>g>0&&w>0?Math.floor(g/w+1e-9):0;
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const mesAtual=()=>{const d=new Date();return MESES[d.getMonth()]+' '+d.getFullYear()};
+const fdate=s=>{const p=String(s||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:''};
+const okId=s=>typeof s==='string'&&/^[A-Za-z0-9_~:@+-]{1,80}$/.test(s);
+function merge(a,b){for(const k in b){const v=b[k];if(v&&typeof v==='object'&&!Array.isArray(v)){if(!a[k]||typeof a[k]!=='object')a[k]={};merge(a[k],v)}else a[k]=v}return a}
+
+/* ---------- estado ---------- */
+const S={counts:{},items:{},pesos:{},loaded:{}};
+S.counts[JUL]={id:JUL,nome:'Julho 2026 (planilha)',data:'2026-07-01',criado:0,status:'enviada',fixa:1};
+S.items[JUL]={};S.loaded[JUL]=1;
+CAT.forEach(m=>{const rows={};m.s.forEach(r=>{if(r[2]!=null||r[3]!=null)rows[kOf(r[0])]={e:r[2]??null,x:r[3]??null}});S.items[JUL][m.id]={rows,ok:true}});
+
+let P={cid:null,mid:CAT[0].id,tab:'contar',av:0};
+try{Object.assign(P,JSON.parse(localStorage.getItem(PK)||'{}'))}catch{}
+if(!BY[P.mid])P.mid=CAT[0].id;
+P.cat=BY[P.mid].cat;
+const savePrefs=()=>{try{localStorage.setItem(PK,JSON.stringify({cid:P.cid,mid:P.mid,tab:P.tab,av:P.av}))}catch{}};
+
+let mode=null,db=null,dl=null,ro=false;
+const ready={counts:false,pesos:false,items:null};
+
+/* ---------- cálculo ---------- */
+const curW=(mid,k)=>{const o=S.pesos[mid]?.[k];return o!=null?o:ORIG[mid][k]};
+function wOf(c,mid,k){if(c.fixa)return ORIG[mid][k];const f=c.pesos?.[mid]?.[k];return f!=null?f:curW(mid,k)}
+function rowOf(c,mid,k){const r=S.items[c.id]?.[mid]?.rows?.[k]||{};const w=wOf(c,mid,k);const qe=qty(r.e,w),qx=qty(r.x,w),u=r.u||0;return{r,w,qe,qx,u,tot:qe+qx+u,has:r.e!=null||r.x!=null||r.u!=null,p:r.p||0}}
+function modOf(c,mid){let tot=0,n=0,ped=0;if(c)for(const s of BY[mid].s){const x=rowOf(c,mid,kOf(s[0]));tot+=x.tot;if(x.has)n++;ped+=x.p}const ok=!!(c&&S.items[c.id]?.[mid]?.ok);return{tot,n,ped,ok,done:ok||n>0}}
+function countTot(c){let t=0,n=0,ped=0;CAT.forEach(m=>{const x=modOf(c,m.id);t+=x.tot;if(x.done)n++;ped+=x.ped});return{t,n,ped}}
+const sorted=()=>Object.values(S.counts).sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))||(b.criado||0)-(a.criado||0));
+const cur=()=>S.counts[P.cid]||null;
+const prevOf=c=>{if(!c)return null;const l=sorted();const i=l.findIndex(x=>x.id===c.id);return i>=0?l[i+1]||null:null};
+const loadedPrev=c=>{const p=prevOf(c);return p&&S.loaded[p.id]?p:null};
+const notReady=c=>mode!=='local'&&!(c&&c.fixa)&&ready.items!==c?.id;
+const roW=c=>!c||c.fixa||c.status==='enviada'||ro||!mode||notReady(c);
+const roP=c=>!c||c.fixa||ro||!mode||notReady(c);
+function suspect(mid,k,w){const m=BY[mid];const i=m.s.findIndex(s=>kOf(s[0])===k);if(w==null||w<=0)return true;if(i>0){const pw=curW(mid,kOf(m.s[i-1][0]));if(pw&&w<pw*.6)return true}return false}
+
+/* ---------- gravação ---------- */
+const Q={},EX=new Set();let inflight=0;
+function status(s,t){const el=$('#save');el.dataset.s=s;el.textContent=t||{ok:'Salvo na nuvem',pend:'Salvando…',local:'Salvo só neste aparelho',load:'Carregando…',err:'Erro ao salvar',ro:'Só leitura'}[s]}
+function note(t){$('#note').textContent=t||''}
+const pending=()=>Object.values(Q).some(e=>e.t);
+function persist(path,patch,full){
+ if(mode!=='db'){saveLocal();return}
+ const e=Q[path]||(Q[path]={patch:{},chain:Promise.resolve()});
+ merge(e.patch,patch);e.full=full;clearTimeout(e.t);e.t=setTimeout(()=>flush(path),450);status('pend');
+}
+function flush(path){const e=Q[path];if(!e||!e.t)return;clearTimeout(e.t);e.t=null;const patch=e.patch;e.patch={};inflight++;
+ e.chain=e.chain.then(()=>write(path,patch,e.full)).then(()=>{inflight--;if(!inflight&&!pending())status('ok')},err=>{inflight--;fail(err)})}
+const flushAll=()=>Object.keys(Q).forEach(flush);
+async function write(path,patch,full,again){const ref=db.doc(path);
+ try{
+  if(EX.has(path)){try{await ref.update(patch);return}catch(e){if(e?.code!=='invalid_argument')throw e;EX.delete(path)}}
+  await ref.set(full());EX.add(path);
+ }catch(e){if(e?.code==='unavailable'&&!again){await new Promise(r=>setTimeout(r,700+Math.random()*800));return write(path,patch,full,1)}throw e}
+}
+function fail(e){
+ if(e?.code==='invalid_argument'||e?.code==='not_granted'||e?.code==='revoked'){ro=true;status('ro');note('Você pode ver as contagens, mas não editar: seu acesso a esta página é só de leitura.');refresh()}
+ else if(e?.code==='quota_exceeded'){status('err');note('O espaço do banco de dados acabou. Exclua contagens antigas (depois de baixar um backup).')}
+ else{status('err');note('Não consegui salvar a última alteração. Confira a conexão e digite de novo o último valor.')}
+}
+function saveLocal(){clearTimeout(saveLocal.t);saveLocal.t=setTimeout(()=>{try{const counts={},items={};for(const c of Object.values(S.counts))if(!c.fixa){counts[c.id]=c;items[c.id]=S.items[c.id]||{}}localStorage.setItem(LK,JSON.stringify({counts,items,pesos:S.pesos}));status('local')}catch{status('err','Não foi possível salvar neste navegador')}},300)}
+function setRow(cid,mid,k,f,v){
+ const it=S.items[cid]||(S.items[cid]={});const d=it[mid]||(it[mid]={rows:{}});d.rows||(d.rows={});(d.rows[k]||(d.rows[k]={}))[f]=v;
+ persist('itens/'+cid+'__'+mid,{rows:{[k]:{[f]:v}}},()=>({c:cid,m:mid,ok:!!S.items[cid][mid].ok,rows:clone(S.items[cid][mid].rows)}));
+}
+function setOk(cid,mid,v){const it=S.items[cid]||(S.items[cid]={});const d=it[mid]||(it[mid]={rows:{}});d.ok=v;
+ persist('itens/'+cid+'__'+mid,{ok:v},()=>({c:cid,m:mid,ok:v,rows:clone(d.rows||{})}))}
+function setPeso(mid,k,v){const p=S.pesos[mid]||(S.pesos[mid]={});p[k]=v;persist('pesos/'+mid,{w:{[k]:v}},()=>({w:clone(S.pesos[mid])}))}
+function applyPending(prefix,fn){for(const [p,e] of Object.entries(Q))if(e.t&&p.startsWith(prefix))fn(p,e.patch)}
+
+/* ---------- conexão ---------- */
+function startLocal(why){
+ mode='local';
+ try{const d=JSON.parse(localStorage.getItem(LK)||'null');if(d){for(const [id,c] of Object.entries(d.counts||{}))if(id!==JUL&&okId(id)){S.counts[id]={...c,id};S.items[id]=d.items?.[id]||{};S.loaded[id]=1}S.pesos=d.pesos||{}}}catch{}
+ ready.counts=ready.pesos=true;status('local');
+ if(why)note(why);
+ pickDefault();
+}
+function dbErr(e){if(e?.code==='revoked')note('A conexão com o banco de dados foi perdida. Recarregue a página.');else note('Não consegui ler o banco de dados agora. Recarregue a página em instantes.')}
+function startDb(){
+ mode='db';status('load');
+ const t=setTimeout(()=>{if(!ready.counts)note('Os dados ainda não chegaram do banco de dados. Confira a conexão; a página continua tentando.')},10000);
+ db.collection('contagens').onSnapshot(s=>{
+  const j=S.counts[JUL];S.counts={[JUL]:j};
+  s.docs.forEach(d=>{if(okId(d.id))S.counts[d.id]={...clone(d.data()),id:d.id}});
+  if(!s.metadata.fromCache&&!ready.counts){ready.counts=true;clearTimeout(t);note('');status('ok')}
+  if(ready.counts&&!S.counts[P.cid])pickDefault();else refresh();
+ },e=>{clearTimeout(t);dbErr(e)});
+ db.collection('pesos').onSnapshot(s=>{
+  const n={};s.docs.forEach(d=>{EX.add('pesos/'+d.id);n[d.id]=clone(d.data()?.w)||{}});
+  S.pesos=n;applyPending('pesos/',(p,patch)=>{const mid=p.slice(6);merge(S.pesos[mid]||(S.pesos[mid]={}),patch.w||{})});
+  if(!s.metadata.fromCache)ready.pesos=true;refresh();
+ },dbErr);
+}
+let unsubI=null,itT=null;
+function subItems(){
+ if(unsubI){unsubI();unsubI=null}clearTimeout(itT);
+ const c=cur();ready.items=null;
+ if(!c){refresh();return}
+ if(c.fixa||mode!=='db'){ready.items=c.id;refresh();return}
+ const cid=c.id;
+ itT=setTimeout(()=>{if(ready.items!==cid)note('Esta contagem ainda não carregou do banco de dados. Confira a conexão; a página continua tentando.')},10000);
+ unsubI=db.collection('itens').where('c','==',cid).onSnapshot(s=>{
+  const it={};s.docs.forEach(d=>{EX.add('itens/'+d.id);const v=clone(d.data())||{};if(BY[v.m])it[v.m]={rows:v.rows||{},ok:!!v.ok}});
+  S.items[cid]=it;applyPending('itens/'+cid+'__',(p,patch)=>{const mid=p.split('__')[1];merge(it[mid]||(it[mid]={rows:{}}),patch)});
+  S.loaded[cid]=1;
+  if(!s.metadata.fromCache&&ready.items!==cid){ready.items=cid;clearTimeout(itT);note('')}
+  refresh();
+ },dbErr);
+ loadPrev();refresh();
+}
+async function loadPrev(){const p=prevOf(cur());if(!p||S.loaded[p.id]||mode!=='db')return;
+ try{const s=await db.collection('itens').where('c','==',p.id).get();const it={};s.docs.forEach(d=>{const v=d.data()||{};if(BY[v.m])it[v.m]={rows:clone(v.rows||{}),ok:!!v.ok}});S.items[p.id]=it;S.loaded[p.id]=1;refresh()}catch{}}
+function pickDefault(){
+ const l=sorted();
+ if(!S.counts[P.cid])P.cid=(l.find(c=>c.status==='aberta')||l[0]).id;
+ savePrefs();subItems();
+}
+
+/* ---------- desenho ---------- */
+let drawn='';
+function go(tab){P.tab=tab;savePrefs();refresh();window.scrollTo(0,0)}
+function refresh(){
+ const c=cur();
+ const sel=$('#selC'),opts=sorted().map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}${x.fixa?'':x.status==='enviada'?' · enviada':' · aberta'}</option>`).join('');
+ if(sel.dataset.h!==opts){sel.innerHTML=opts;sel.dataset.h=opts}
+ sel.value=P.cid||'';
+ document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===P.tab));
+ for(const t of ['contar','resumo','pesos','contagens'])$('#v-'+t).classList.toggle('hide',t!==P.tab);
+ $('#picker').classList.toggle('hide',!(P.tab==='contar'||P.tab==='pesos'));
+ if(P.tab==='contar'||P.tab==='pesos')drawChips(c);
+ if(P.tab==='contar')drawContar(c);
+ else if(P.tab==='resumo')drawResumo(c);
+ else if(P.tab==='pesos')drawPesos();
+ else drawContagens();
+}
+function drawChips(c){
+ $('#cats').innerHTML=CATS.map(k=>`<button class="chip" data-cat="${esc(k)}" aria-pressed="${k===P.cat}">${esc(k)}</button>`).join('');
+ $('#mods').innerHTML=CAT.filter(m=>m.cat===P.cat).map(m=>{const t=P.tab==='contar'?modOf(c,m.id):null;return `<button class="chip${t&&t.ok?' ok':''}" data-mid="${m.id}" aria-pressed="${m.id===P.mid}">${esc(m.name)}${t?`<small>${t.done?fmt(t.tot):'—'}</small>`:''}</button>`}).join('');
+ const a=$('#mods [aria-pressed=true]');if(a&&a.scrollIntoView&&drawChips.m!==P.mid){drawChips.m=P.mid;a.scrollIntoView({block:'nearest',inline:'nearest'})}
+}
+function drawContar(c){
+ const m=BY[P.mid],RW=roW(c),RP=roP(c),pv=loadedPrev(c);
+ const b=$('#banner');
+ if(!c)b.innerHTML='';
+ else if(c.fixa)b.innerHTML=`<span>Você está vendo a contagem de <b>Julho 2026</b>, que veio da planilha. Ela fica guardada só para consulta e comparação.</span><button class="btn pri" data-new>Começar a contagem de ${esc(mesAtual())}</button>`;
+ else if(c.status==='enviada')b.innerHTML=`<span>Esta contagem já foi enviada ao Bruno. Os pesos estão travados; a coluna Pedido ainda pode ser preenchida. Para corrigir pesos, reabra a contagem no Resumo.</span>`;
+ else if(notReady(c))b.innerHTML=`<span>Carregando esta contagem…</span>`;
+ else b.innerHTML='';
+ $('#mName').textContent=m.name;
+ $('#mInfo').textContent=m.cat+' · aros '+fmtA(m.s[0][0])+' a '+fmtA(m.s[m.s.length-1][0]);
+ $('#mNote').textContent='';
+ const sig=[c?.id,m.id,RW,RP,P.av].join('|');
+ if(sig!==drawn){
+  drawn=sig;
+  $('#th').innerHTML=`<tr><th>Aro</th><th>Estoque (g)</th><th>Caixa (g)</th>${P.av?'<th>Avulsas (un.)</th>':''}<th>Total</th><th>Pedido</th></tr>`;
+  const inp=(f,a,lab,dis,cls)=>`<input data-f="${f}" inputmode="${f==='e'||f==='x'?'decimal':'numeric'}" autocomplete="off" enterkeyhint="next" aria-label="${lab} aro ${fmtA(a)}"${dis?' disabled':''}${cls?` class="${cls}"`:''}>`;
+  $('#tb').innerHTML=m.s.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"><td class="aro"><b>${fmtA(a)}</b></td><td>${inp('e',a,'Peso estoque',RW)}<small data-q="e"></small></td><td>${inp('x',a,'Peso caixa',RW)}<small data-q="x"></small></td>${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b><small data-pv></small></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
+ }
+ patchContar(c);
+ const ok=!!S.items[c?.id]?.[m.id]?.ok;
+ $('#okM').setAttribute('aria-pressed',ok);$('#okM').textContent=ok?'✓ Modelo conferido':'Marcar modelo como conferido';$('#okM').disabled=RW;
+ $('#showAv').checked=!!P.av;
+ const i=CAT.indexOf(m);$('#prevM').disabled=i===0;$('#nextM').disabled=i===CAT.length-1;
+}
+function patchContar(c){
+ const m=BY[P.mid],pv=loadedPrev(c),tb=$('#tb'),act=document.activeElement;
+ if(!c)return;
+ const md=modOf(c,m.id);let pt=0,ped=0,ge=0,gx=0,gu=0;
+ for(const tr of tb.rows){
+  const k=tr.dataset.k,x=rowOf(c,m.id,k);
+  for(const el of tr.querySelectorAll('input'))if(el!==act){const v=x.r[el.dataset.f];el.value=v==null?'':String(v).replace('.',',');el.classList.remove('bad')}
+  tr.querySelector('[data-q=e]').textContent=x.r.e!=null?'= '+x.qe:'';
+  tr.querySelector('[data-q=x]').textContent=x.r.x!=null?'= '+x.qx:'';
+  tr.querySelector('[data-t]').textContent=fmt(x.tot);
+  const fim=md.ok||c.status==='enviada'||c.fixa;tr.classList.toggle('z',fim&&x.tot===0);
+  let pvt='';if(pv){const y=rowOf(pv,m.id,k);pt+=y.tot;const d=x.tot-y.tot;pvt='antes '+fmt(y.tot)+((x.has||fim)&&d?` (${d>0?'+':'−'}${fmt(Math.abs(d))})`:'')}
+  tr.querySelector('[data-pv]').textContent=pvt;
+  ped+=x.p;ge+=x.qe;gx+=x.qx;gu+=x.u;
+ }
+ $('#tf').innerHTML=`<tr><td>Total</td><td>${fmt(ge)}</td><td>${fmt(gx)}</td>${P.av?`<td>${fmt(gu)}</td>`:''}<td>${fmt(md.tot)}</td><td>${ped?fmt(ped):''}</td></tr>`;
+ $('#mTot').textContent=fmt(md.tot);
+ $('#mPrev').textContent=pv?`alianças · ${pv.nome}: ${fmt(pt)}`:'alianças';
+}
+function strip(c,m,pv){return '<div class="strip">'+m.s.map(s=>{const k=kOf(s[0]),x=rowOf(c,m.id,k);const t=pv?rowOf(pv,m.id,k).tot:null;return `<div class="cell${x.tot===0?' z':''}${x.p?' p':''}" title="${pv?esc(pv.nome)+': '+t:''}"><span>${fmtA(s[0])}</span><b>${fmt(x.tot)}</b>${x.p?`<i>+${fmt(x.p)}</i>`:''}</div>`}).join('')+'</div>'}
+function drawResumo(c){
+ if(!c){$('#rhead').innerHTML='';return}
+ const pv=loadedPrev(c),T=countTot(c);let PT=null;if(pv){PT={t:0};CAT.forEach(m=>{if(modOf(c,m.id).done)PT.t+=modOf(pv,m.id).tot})}
+ const st=c.fixa?'Contagem da planilha':c.status==='enviada'?'Enviada ao Bruno':'Em andamento';
+ $('#rhead').innerHTML=`<h2>${esc(c.nome)}</h2><p class="lead">${c.fixa?'':'Contagem de '+esc(fdate(c.data))+' · '}${st}</p>
+ <div class="kpis"><div class="kpi key"><b>${fmt(T.t)}</b><span>alianças em estoque${PT&&T.n?` · nos mesmos modelos, ${esc(pv.nome)}: ${fmt(PT.t)} (${T.t-PT.t>0?'+':T.t<PT.t?'−':''}${fmt(Math.abs(T.t-PT.t))})`:''}</span></div>
+ <div class="kpi"><b>${T.n} de ${CAT.length}</b><span>modelos contados</span></div>
+ <div class="kpi"><b>${fmt(T.ped)}</b><span>alianças no pedido</span></div></div>`;
+ const sb=$('#bSent');sb.classList.toggle('hide',!!c.fixa);sb.textContent=c.status==='enviada'?'Reabrir contagem':'Marcar como enviada ao Bruno';sb.disabled=ro||!mode;
+ $('#wa').value=waText(c,$('#wMode').value);
+ let h='',miss=[];
+ for(const m of CAT){const x=modOf(c,m.id);if(!x.done){miss.push(m.name);continue}
+  const y=pv?modOf(pv,m.id).tot:null;
+  h+=`<div class="rm"><header><b>${esc(m.name)}</b><span>${fmt(x.tot)} un.${y!=null?` · antes ${fmt(y)}`:''}${x.ped?` · pedido ${fmt(x.ped)}`:''}</span></header>${strip(c,m,pv)}</div>`}
+ if(miss.length)h+=`<p class="miss"><b>Ainda não contados:</b> ${miss.map(esc).join(', ')}</p>`;
+ $('#rmods').innerHTML=h||'<p class="miss">Nenhum modelo contado ainda.</p>';
+}
+function waText(c,modo){
+ const T=countTot(c),L=[`*Estoque de alianças — ${c.nome}*`];
+ if(!c.fixa)L.push(`Contagem de ${fdate(c.data)} · total ${fmt(T.t)} un.`);
+ const miss=[];let algum=false;
+ for(const m of CAT){const x=modOf(c,m.id);if(!x.done){miss.push(m.name);continue}
+  const rows=m.s.map(s=>[s[0],rowOf(c,m.id,kOf(s[0]))]);
+  const ped=rows.filter(r=>r[1].p).map(r=>`aro ${fmtA(r[0])} ×${r[1].p}`);
+  if(modo==='ped'){if(ped.length){algum=true;L.push('',`*${m.name}*`,ped.join(' · '))}continue}
+  L.push('',`*${m.name}* — ${fmt(x.tot)} un.`,rows.map(r=>`${fmtA(r[0])}: ${r[1].tot}`).join(' · '));
+  if(ped.length)L.push('Pedido: '+ped.join(' · '));
+ }
+ if(modo==='ped'&&!algum)L.push('','(nenhum pedido preenchido ainda)');
+ if(modo!=='ped'&&miss.length)L.push('','_Não contados:_ '+miss.join(', '));
+ return L.join('\n');
+}
+let pdrawn='';
+function drawPesos(){
+ const m=BY[P.mid],dis=(ro||!mode||(mode==='db'&&!ready.pesos));
+ $('#pName').textContent=m.name;$('#pNote').textContent=m.note||'';
+ const sig=m.id+'|'+dis;
+ if(sig!==pdrawn){pdrawn=sig;
+  $('#ptb').innerHTML=m.s.map(s=>{const k=kOf(s[0]);return `<tr data-k="${k}"><td class="aro"><b>${fmtA(s[0])}</b></td><td><input data-pw inputmode="decimal" autocomplete="off" aria-label="Peso médio aro ${fmtA(s[0])}"${dis?' disabled':''}><small data-pwn></small></td><td>${s[1]==null?'—':m.m4?`${fmt(s[1])} g ÷ 4 = ${fmt(s[1]/4)} g`:fmt(s[1])+' g'}</td><td>${s[4]!=null?fmtA(s[4]):''}</td><td><button class="btn" data-reset${dis?' disabled':''}>Voltar ao da planilha</button></td></tr>`}).join('');
+ }
+ const act=document.activeElement;
+ for(const tr of $('#ptb').rows){const k=tr.dataset.k,o=S.pesos[m.id]?.[k],w=curW(m.id,k),el=tr.querySelector('[data-pw]');
+  if(el!==act){el.value=w==null?'':String(w).replace('.',',');el.classList.remove('bad')}
+  const ch=o!=null&&o!==ORIG[m.id][k];
+  tr.querySelector('[data-pwn]').innerHTML=(ch?'alterado':'')+(suspect(m.id,k,w)?'<span class="warn">confira</span>':'');
+  tr.querySelector('[data-reset]').classList.toggle('hide',!ch);
+ }
+}
+function drawContagens(){
+ const l=sorted();
+ $('#clist').innerHTML='<thead><tr><th>Contagem</th><th>Data</th><th>Situação</th><th>Alianças</th><th>Modelos</th><th></th></tr></thead><tbody>'+l.map(c=>{const T=S.loaded[c.id]?countTot(c):null;return `<tr><td><b>${esc(c.nome)}</b></td><td>${c.fixa?'julho/2026':esc(fdate(c.data))}</td><td><span class="pill ${c.fixa?'':esc(c.status)}">${c.fixa?'planilha':c.status==='enviada'?'enviada':'aberta'}</span></td><td>${T?fmt(T.t):'…'}</td><td>${T?T.n+' de '+CAT.length:'…'}</td><td><div class="row-acts"><button class="btn" data-open="${esc(c.id)}">${c.id===P.cid?'Aberta agora':'Abrir'}</button>${c.fixa?'':`<button class="btn" data-del="${esc(c.id)}">Excluir</button>`}</div></td></tr>`}).join('')+'</tbody>';
+ $('#bakInfo').textContent=mode==='db'?'As contagens ficam salvas na nuvem e aparecem em qualquer aparelho que abrir esta página. Mesmo assim, baixe um backup de vez em quando: ele guarda todas as contagens e os pesos num arquivo seu.':'Neste modo os dados ficam só neste navegador. Baixe um backup depois de cada contagem para não perder nada.';
+ const n=$('#nNome');if(!n.value)n.value=mesAtual();const d=$('#nData');if(!d.value)d.value=today();
+ $('#fNew button').disabled=ro||!mode||!ready.counts;
+}
+
+/* ---------- ações ---------- */
+async function newCount(nome,data){
+ const id='c'+Date.now().toString(36);const c={nome:nome.trim().slice(0,60)||mesAtual(),data:data||today(),criado:Date.now(),status:'aberta'};
+ S.counts[id]={...c,id};S.items[id]={};S.loaded[id]=1;P.cid=id;P.tab='contar';savePrefs();
+ if(mode==='db'){try{await db.doc('contagens/'+id).set(c);EX.add('contagens/'+id)}catch(e){fail(e)}}else saveLocal();
+ $('#nNome').value='';subItems();window.scrollTo(0,0);
+}
+async function setStatus(c,st){
+ const n={...c};delete n.id;n.status=st;
+ if(st==='enviada'){const w={};CAT.forEach(m=>{w[m.id]={};m.s.forEach(s=>{const k=kOf(s[0]);w[m.id][k]=curW(m.id,k)})});n.pesos=w;n.enviada=Date.now()}else{delete n.pesos;delete n.enviada}
+ S.counts[c.id]={...n,id:c.id};
+ if(mode==='db'){flushAll();try{await db.doc('contagens/'+c.id).set(n)}catch(e){fail(e)}}else saveLocal();
+ refresh();
+}
+async function delCount(id){
+ const c=S.counts[id];if(!c||c.fixa)return;
+ if(mode==='db'){try{const s=await db.collection('itens').where('c','==',id).get();for(const d of s.docs){await db.doc('itens/'+d.id).delete();EX.delete('itens/'+d.id)}await db.doc('contagens/'+id).delete()}catch(e){fail(e);return}}
+ delete S.counts[id];delete S.items[id];if(mode!=='db')saveLocal();
+ if(P.cid===id){P.cid=null;pickDefault()}else refresh();
+}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)})}
+async function saveFile(name,data,msgEl){
+ if(dl){try{await dl.save({filename:name,data});msgEl.textContent='Arquivo pronto: '+name;return}catch(e){msgEl.textContent=e?.code==='declined'?'Download cancelado.':'Não foi possível baixar o arquivo aqui ('+(e?.code||'erro')+').';return}}
+ if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;document.body.append(a);a.click();a.remove();msgEl.textContent='Arquivo baixado: '+name;return}
+ msgEl.textContent='Download não está disponível nesta visualização. Abra a página no navegador do computador.';
+}
+async function excel(){
+ const c=cur(),msg=$('#rmsg');if(!c)return;msg.textContent='Montando o Excel…';
+ try{if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch{msg.textContent='Não consegui carregar o gerador de Excel. Confira a internet.';return}
+ const pv=loadedPrev(c);
+ const head=['Categoria','Modelo','Aro','Peso médio (g)','Peso estoque (g)','Peso caixa (g)','Avulsas','Qtd estoque','Qtd caixa','Total'].concat(pv?['Anterior ('+pv.nome+')','Diferença']:[],['Pedido']);
+ const rows=[head],ped=[['Modelo','Aro','Total em estoque','Pedido']],res=[['Modelo','Total'].concat(pv?['Anterior','Diferença']:[],['Pedido'])];
+ for(const m of CAT){const md=modOf(c,m.id);if(!md.done)continue;
+  for(const s of m.s){const k=kOf(s[0]),x=rowOf(c,m.id,k),y=pv?rowOf(pv,m.id,k).tot:null;
+   rows.push([m.cat,m.name,s[0],x.w,x.r.e??'',x.r.x??'',x.r.u??'',x.qe,x.qx,x.tot].concat(pv?[y,x.tot-y]:[],[x.p||'']));
+   if(x.p)ped.push([m.name,s[0],x.tot,x.p])}
+  const y=pv?modOf(pv,m.id).tot:null;res.push([m.name,md.tot].concat(pv?[y,md.tot-y]:[],[md.ped||'']))}
+ const X=window.XLSX,wb=X.utils.book_new();
+ const sh=(a,w)=>{const s=X.utils.aoa_to_sheet(a);s['!cols']=w.map(n=>({wch:n}));return s};
+ X.utils.book_append_sheet(wb,sh(rows,[14,24,6,13,15,13,9,11,10,8,18,11,8]),'Contagem');
+ X.utils.book_append_sheet(wb,sh(res,[26,10,10,11,8]),'Por modelo');
+ X.utils.book_append_sheet(wb,sh(ped,[26,6,16,8]),'Pedido');
+ const out=X.write(wb,{bookType:'xlsx',type:'array'});
+ await saveFile('Estoque alianças - '+c.nome.replace(/[\\/:*?"<>|]/g,'-')+'.xlsx',new Blob([out]),msg);
+}
+async function backup(){
+ const msg=$('#restMsg');msg.textContent='Preparando backup…';
+ const counts={},items={};for(const c of Object.values(S.counts))if(!c.fixa){const n={...c};delete n.id;counts[c.id]=n}
+ try{
+  if(mode==='db'){const s=await db.collection('itens').get();s.docs.forEach(d=>{const v=d.data()||{};if(counts[v.c]&&BY[v.m])(items[v.c]||(items[v.c]={}))[v.m]={rows:clone(v.rows||{}),ok:!!v.ok}})}
+  else for(const id in counts)items[id]=S.items[id]||{};
+ }catch{msg.textContent='Não consegui ler tudo do banco de dados. Tente de novo.';return}
+ const txt=JSON.stringify({app:'estoque-aliancas',versao:1,exportado:new Date().toISOString(),counts,items,pesos:S.pesos},null,1);
+ await saveFile('backup-estoque-aliancas-'+today()+'.json',txt,msg);
+}
+let restoreData=null;
+async function restore(){
+ const d=restoreData,msg=$('#restMsg');restoreData=null;if(!d)return;msg.textContent='Restaurando…';
+ try{
+  for(const [id,c] of Object.entries(d.counts||{})){if(id===JUL||!okId(id)||!c||typeof c!=='object')continue;const n={nome:String(c.nome||'Contagem').slice(0,60),data:String(c.data||today()).slice(0,10),criado:+c.criado||Date.now(),status:c.status==='enviada'?'enviada':'aberta'};if(c.pesos&&typeof c.pesos==='object')n.pesos=c.pesos;
+   S.counts[id]={...n,id};S.loaded[id]=1;if(mode==='db')await db.doc('contagens/'+id).set(n)}
+  for(const [cid,ms] of Object.entries(d.items||{})){if(!S.counts[cid]||cid===JUL)continue;for(const [mid,v] of Object.entries(ms||{})){if(!BY[mid])continue;const rows=v&&typeof v.rows==='object'?v.rows:{};(S.items[cid]||(S.items[cid]={}))[mid]={rows,ok:!!v.ok};if(mode==='db'){await db.doc('itens/'+cid+'__'+mid).set({c:cid,m:mid,ok:!!v.ok,rows});EX.add('itens/'+cid+'__'+mid)}}}
+  for(const [mid,w] of Object.entries(d.pesos||{})){if(!BY[mid]||!w||typeof w!=='object')continue;S.pesos[mid]=w;if(mode==='db'){await db.doc('pesos/'+mid).set({w});EX.add('pesos/'+mid)}}
+  if(mode!=='db')saveLocal();msg.textContent='Backup restaurado.';refresh();
+ }catch(e){fail(e);msg.textContent='A restauração parou no meio. Tente de novo.'}
+}
+
+/* ---------- eventos ---------- */
+document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)});
+$('#selC').addEventListener('change',e=>{P.cid=e.target.value;savePrefs();subItems()});
+$('#picker').addEventListener('click',e=>{const a=e.target.closest('[data-cat]'),b=e.target.closest('[data-mid]');
+ if(a){P.cat=a.dataset.cat;P.mid=CAT.find(m=>m.cat===P.cat).id;savePrefs();refresh()}
+ if(b){P.mid=b.dataset.mid;savePrefs();refresh()}});
+const step=d=>{const i=CAT.indexOf(BY[P.mid])+d;if(CAT[i]){P.mid=CAT[i].id;P.cat=CAT[i].cat;savePrefs();refresh();$('#mName').scrollIntoView({block:'start'})}};
+$('#prevM').addEventListener('click',()=>step(-1));$('#nextM').addEventListener('click',()=>step(1));
+$('#okM').addEventListener('click',()=>{const c=cur();if(roW(c))return;setOk(c.id,P.mid,!S.items[c.id]?.[P.mid]?.ok);refresh()});
+$('#showAv').addEventListener('change',e=>{P.av=e.target.checked?1:0;savePrefs();refresh()});
+$('#banner').addEventListener('click',e=>{if(e.target.closest('[data-new]'))newCount(mesAtual(),today())});
+const tb=$('#tb');
+tb.addEventListener('input',e=>{const el=e.target,f=el.dataset.f;if(!f)return;const c=cur();if(!c)return;
+ if(f==='p'?roP(c):roW(c))return;
+ let v=parse(el.value);if(v===undefined){el.classList.add('bad');return}el.classList.remove('bad');
+ if((f==='u'||f==='p')&&v!=null)v=Math.round(v);
+ setRow(c.id,P.mid,el.closest('tr').dataset.k,f,v);patchContar(c);drawChips(c)});
+tb.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const el=e.target;if(!el.dataset?.f)return;e.preventDefault();const n=el.closest('tr').nextElementSibling?.querySelector(`[data-f="${el.dataset.f}"]`);if(n)n.focus();else el.blur()});
+tb.addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
+tb.addEventListener('focusout',()=>setTimeout(()=>patchContar(cur()),0));
+const ptb=$('#ptb');
+ptb.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-pw]'))return;let v=parse(el.value);if(v===undefined||v===0){el.classList.add('bad');return}el.classList.remove('bad');setPeso(P.mid,el.closest('tr').dataset.k,v);drawPesos()});
+ptb.addEventListener('click',e=>{const b=e.target.closest('[data-reset]');if(!b)return;setPeso(P.mid,b.closest('tr').dataset.k,null);drawPesos()});
+ptb.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('[data-pw]'))return;e.preventDefault();const n=e.target.closest('tr').nextElementSibling?.querySelector('[data-pw]');if(n)n.focus();else e.target.blur()});
+ptb.addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
+ptb.addEventListener('focusout',()=>setTimeout(drawPesos,0));
+$('#wMode').addEventListener('change',()=>{const c=cur();if(c)$('#wa').value=waText(c,$('#wMode').value)});
+$('#bCopy').addEventListener('click',async()=>{const t=$('#wa').value,msg=$('#rmsg');try{await navigator.clipboard.writeText(t);msg.textContent='Texto copiado. Agora é só colar na conversa com o Bruno.'}catch{const a=$('#wa');a.focus();a.select();msg.textContent='Não consegui copiar sozinho: o texto está selecionado, use Copiar do seu aparelho.'}});
+$('#bXls').addEventListener('click',excel);
+$('#bSent').addEventListener('click',()=>{const c=cur();if(!c||c.fixa)return;setStatus(c,c.status==='enviada'?'aberta':'enviada')});
+$('#fNew').addEventListener('submit',e=>{e.preventDefault();if(!mode||ro)return;newCount($('#nNome').value,$('#nData').value)});
+$('#clist').addEventListener('click',e=>{const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
+ if(o){P.cid=o.dataset.open;P.tab='contar';savePrefs();subItems();window.scrollTo(0,0)}
+ if(d){if(d.dataset.sure){delCount(d.dataset.del)}else{d.dataset.sure=1;d.textContent='Confirmar exclusão';setTimeout(()=>{if(d.isConnected){delete d.dataset.sure;d.textContent='Excluir'}},4000)}}});
+$('#bBak').addEventListener('click',backup);
+$('#fRest').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const msg=$('#restMsg');
+ try{const d=JSON.parse(await f.text());if(d?.app!=='estoque-aliancas')throw 0;restoreData=d;
+  const n=Object.keys(d.counts||{}).length;msg.innerHTML=`<span>Backup de ${esc(fdate(String(d.exportado||'').slice(0,10)))} com ${n} contagem(ns). Contagens com o mesmo nome interno serão substituídas pelas do arquivo.</span><button class="btn pri" id="bRest">Restaurar agora</button>`;
+  $('#bRest').addEventListener('click',restore)}catch{msg.textContent='Esse arquivo não é um backup deste sistema.'}});
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushAll()});
+addEventListener('pagehide',flushAll);
+
+/* ---------- início ---------- */
+refresh();
+(async()=>{
+ if(!window.claude||typeof window.claude.use!=='function'){startLocal('');return}
+ const t=setTimeout(()=>{if(!mode)startLocal('Não consegui conectar ao banco de dados; por enquanto os dados ficam só neste aparelho. Recarregue a página mais tarde.')},15000);
+ claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+ let d=null;try{d=await claude.use('db')}catch{}
+ clearTimeout(t);if(mode)return;
+ if(d){db=d;startDb()}else startLocal('Banco de dados indisponível nesta visualização: os dados ficam só neste aparelho. Baixe um backup ao terminar.');
+})();
+}
+
+</script>
+</body>
+</html>
