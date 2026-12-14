@@ -66,8 +66,10 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink)}
 .fw input{flex:1 1 auto}
 .plus{flex:none;width:34px;min-height:42px;padding:0;border-radius:8px;border:1px solid var(--gold);background:var(--goldbg);color:var(--gold);font:inherit;font-weight:800;font-size:22px;line-height:1;cursor:pointer}
 .plus[hidden]{display:none}
-.grid input.add{display:block;margin:4px 0 0 auto;border-color:var(--gold);background:var(--bg)}
-.grid input.multi{border:2px dashed var(--gold)}
+.pk{display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.pk .fw{justify-content:flex-end}
+.pk .plus[hidden]{display:block;visibility:hidden}
+.pk .fw:not(:last-child){padding-right:38px}
 input.bad{outline:2px solid var(--zeroink)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:1px}
 .warn{display:inline-block;background:var(--zero);color:var(--zeroink);border-radius:4px;padding:0 5px;font-weight:800;font-size:12px;margin-left:4px}
@@ -117,6 +119,7 @@ p.lead{max-width:70ch;color:var(--mut);margin:6px 0}
 @media(max-width:600px){
  .plus{width:28px;font-size:20px}
  .fw{gap:3px}
+ .pk .fw:not(:last-child){padding-right:31px}
  .grid td:last-child{width:52px}
  .grid input.ped{max-width:52px}
  .grid td:first-child{width:34px}
@@ -409,7 +412,7 @@ function drawContar(c){
   drawn=sig;
   $('#th').innerHTML=`<tr><th>Aro</th><th>Estoque (g)</th><th>Caixa (g)</th>${P.av?'<th>Avulsas (un.)</th>':''}<th>Total</th><th>Pedido</th></tr>`;
   const inp=(f,a,lab,dis,cls)=>`<input data-f="${f}" inputmode="${f==='e'||f==='x'?'decimal':'numeric'}" autocomplete="off" enterkeyhint="next" aria-label="${lab} aro ${fmtA(a)}"${dis?' disabled':''}${cls?` class="${cls}"`:''}>`;
-  $('#tb').innerHTML=m.s.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"><td class="aro"><b>${fmtA(a)}</b></td>${['e','x'].map(f=>`<td><div class="fw">${inp(f,a,f==='e'?'Peso estoque':'Peso caixa',RW)}${RW?'':`<button type="button" class="plus" data-plus="${f}" hidden aria-label="Somar outro pacote (${f==='e'?'estoque':'caixa'}) no aro ${fmtA(a)}" title="Somar outro pacote">+</button>`}</div><small data-q="${f}"></small></td>`).join('')}${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b><small data-pv></small></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
+  $('#tb').innerHTML=m.s.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"><td class="aro"><b>${fmtA(a)}</b></td>${['e','x'].map(f=>`<td><div class="pk" data-cell="${f}" data-a="${fmtA(a)}"></div></td>`).join('')}${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b><small data-pv></small></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
  }
  patchContar(c);
  const ok=!!S.items[c?.id]?.[m.id]?.ok;
@@ -417,16 +420,21 @@ function drawContar(c){
  $('#showAv').checked=!!P.av;
  const i=CAT.indexOf(m);$('#prevM').disabled=i===0;$('#nextM').disabled=i===CAT.length-1;
 }
+const pkVals=(r,f)=>Array.isArray(r[f+'L'])&&r[f+'L'].length>1?r[f+'L']:(r[f]!=null?[r[f]]:[]);
+const inVal=v=>v==null?'':String(v).replace('.',',');
+function drawCell(cell,vals,RW){const f=cell.dataset.cell,a=cell.dataset.a,n=Math.max(1,vals.length),lab=(f==='e'?'Peso estoque':'Peso caixa')+' aro '+a;
+ cell.innerHTML=Array.from({length:n},(_,i)=>`<div class="fw"><input data-f="${f}" data-i="${i}" inputmode="decimal" autocomplete="off" enterkeyhint="next" aria-label="${lab}${n>1?' pacote '+(i+1):''}"${RW?' disabled':''}>${!RW&&i===n-1?`<button type="button" class="plus" data-plus="${f}" aria-label="Somar outro pacote, ${lab}" title="Somar outro pacote">+</button>`:''}</div>`).join('');
+ cell.querySelectorAll('input').forEach((el,i)=>{el.value=inVal(vals[i])});plusVis(cell)}
+function plusVis(cell){const ins=cell.querySelectorAll('input'),b=cell.querySelector('.plus');if(b)b.hidden=ins[ins.length-1].value.trim()===''}
 function patchContar(c){
  const m=BY[P.mid],pv=loadedPrev(c),tb=$('#tb'),act=document.activeElement;
  if(!c)return;
  const md=modOf(c,m.id);let pt=0,ped=0,ge=0,gx=0,gu=0;
  for(const tr of tb.rows){
   const k=tr.dataset.k,x=rowOf(c,m.id,k);
-  for(const el of tr.querySelectorAll('input'))if(el!==act){const v=x.r[el.dataset.f];el.value=v==null?'':String(v).replace('.',',');el.classList.remove('bad')}
-  for(const f of ['e','x']){const b=tr.querySelector(`[data-plus=${f}]`);if(b)b.hidden=x.r[f]==null||x.r[f]===0&&!x.r[f+'L'];const L=x.r[f+'L'],mp=Array.isArray(L)&&L.length>1,inp=tr.querySelector(`[data-f=${f}]`);inp.classList.toggle('multi',mp);inp.title=mp?L.length+' pacotes: '+L.map(fmt).join(' + ')+' g':''}
-  tr.querySelector('[data-q=e]').textContent=x.r.e!=null?'= '+x.qe:'';
-  tr.querySelector('[data-q=x]').textContent=x.r.x!=null?'= '+x.qx:'';
+  for(const el of tr.querySelectorAll('input:not([data-i])'))if(el!==act){const v=x.r[el.dataset.f];el.value=v==null?'':String(v).replace('.',',');el.classList.remove('bad')}
+  for(const cell of tr.querySelectorAll('.pk')){if(cell.contains(act))continue;const vals=pkVals(x.r,cell.dataset.cell),cur=[...cell.querySelectorAll('input')].map(i=>i.value);
+   if(!cur.length||cur.length!==Math.max(1,vals.length)||cur.some((v,i)=>v!==inVal(vals[i])))drawCell(cell,vals,roW(c))}
   tr.querySelector('[data-t]').textContent=fmt(x.tot);
   const fim=md.ok||c.status==='enviada'||c.fixa;tr.classList.toggle('z',fim&&x.tot===0);
   let pvt='';if(pv){const y=rowOf(pv,m.id,k);pt+=y.tot;const d=x.tot-y.tot;pvt='antes '+fmt(y.tot)+((x.has||fim)&&d?` (${d>0?'+':'−'}${fmt(Math.abs(d))})`:'')}
@@ -576,17 +584,14 @@ const tb=$('#tb');
 tb.addEventListener('input',e=>{const el=e.target,f=el.dataset.f;if(!f)return;const c=cur();if(!c)return;
  if(f==='p'?roP(c):roW(c))return;
  const k=el.closest('tr').dataset.k;
- if(f==='e'||f==='x'){const s=parseSum(el.value);if(s===undefined){el.classList.add('bad');return}el.classList.remove('bad');setRow(c.id,P.mid,k,f,s.t);setRow(c.id,P.mid,k,f+'L',s.l)}
+ if(f==='e'||f==='x'){const cell=el.closest('.pk');plusVis(cell);const vs=[...cell.querySelectorAll('input')].map(i=>parseSum(i.value));if(vs.some(v=>v===undefined)){el.classList.add('bad');return}el.classList.remove('bad');
+  const parts=vs.flatMap(v=>v.l||(v.t!=null?[v.t]:[]));setRow(c.id,P.mid,k,f,parts.length?r3(parts.reduce((s,n)=>s+n,0)):null);setRow(c.id,P.mid,k,f+'L',parts.length>1?parts:null)}
  else{let v=parse(el.value);if(v===undefined){el.classList.add('bad');return}el.classList.remove('bad');if(v!=null)v=Math.round(v);setRow(c.id,P.mid,k,f,v)}
 patchContar(c);drawChips(c)});
-tb.addEventListener('click',e=>{const b=e.target.closest('[data-plus]');if(!b)return;const c=cur();if(roW(c))return;const td=b.closest('td'),f=b.dataset.plus,k=b.closest('tr').dataset.k;
- let a=td.querySelector('input.add');if(a){a.focus();return}
- a=document.createElement('input');a.className='add';a.inputMode='decimal';a.autocomplete='off';a.placeholder='+ gramas';a.setAttribute('aria-label','Peso do outro pacote, em gramas');td.querySelector('.fw').after(a);a.focus();
- let fim=false;const close=()=>{fim=true;a.remove()};
- const ok=()=>{if(fim)return;const v=parse(a.value);if(!v){close();return}const r=S.items[c.id]?.[P.mid]?.rows?.[k]||{};const L=Array.isArray(r[f+'L'])?[...r[f+'L']]:(r[f]!=null&&r[f]!==0?[r[f]]:[]);L.push(v);
-  setRow(c.id,P.mid,k,f,r3(L.reduce((s,n)=>s+n,0)));setRow(c.id,P.mid,k,f+'L',L.length>1?L:null);close();patchContar(c);drawChips(c);b.focus()};
- a.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();ok()}else if(ev.key==='Escape'){close();b.focus()}});
- a.addEventListener('blur',()=>setTimeout(ok,0));
+tb.addEventListener('click',e=>{const b=e.target.closest('[data-plus]');if(!b)return;const c=cur();if(roW(c))return;const cell=b.closest('.pk');
+ const vals=[...cell.querySelectorAll('input')].map(i=>i.value);
+ const n=vals.length+1;cell.innerHTML='';drawCell(cell,Array(n).fill(null),false);cell.querySelectorAll('input').forEach((el,i)=>{el.value=vals[i]??''});
+ cell.querySelectorAll('input')[n-1].focus();plusVis(cell);
 });
 tb.addEventListener('keydown',e=>{if(e.key!=='Enter')return;const el=e.target;if(!el.dataset?.f)return;e.preventDefault();const n=el.closest('tr').nextElementSibling?.querySelector(`[data-f="${el.dataset.f}"]`);if(n)n.focus();else el.blur()});
 tb.addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
@@ -594,16 +599,7 @@ tb.addEventListener('focusout',()=>setTimeout(()=>patchContar(cur()),0));
 const ptb=$('#ptb');
 ptb.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-pw]'))return;let v=parse(el.value);if(v===undefined||v===0){el.classList.add('bad');return}el.classList.remove('bad');setPeso(P.mid,el.closest('tr').dataset.k,v);drawPesos()});
 ptb.addEventListener('click',e=>{const b=e.target.closest('[data-reset]');if(!b)return;setPeso(P.mid,b.closest('tr').dataset.k,null);drawPesos()});
-ptb.addEventListener('click',e=>{const b=e.target.closest('[data-plus]');if(!b)return;const c=cur();if(roW(c))return;const td=b.closest('td'),f=b.dataset.plus,k=b.closest('tr').dataset.k;
- let a=td.querySelector('input.add');if(a){a.focus();return}
- a=document.createElement('input');a.className='add';a.inputMode='decimal';a.autocomplete='off';a.placeholder='+ gramas';a.setAttribute('aria-label','Peso do outro pacote, em gramas');td.querySelector('.fw').after(a);a.focus();
- let fim=false;const close=()=>{fim=true;a.remove()};
- const ok=()=>{if(fim)return;const v=parse(a.value);if(!v){close();return}const r=S.items[c.id]?.[P.mid]?.rows?.[k]||{};const L=Array.isArray(r[f+'L'])?[...r[f+'L']]:(r[f]!=null&&r[f]!==0?[r[f]]:[]);L.push(v);
-  setRow(c.id,P.mid,k,f,r3(L.reduce((s,n)=>s+n,0)));setRow(c.id,P.mid,k,f+'L',L.length>1?L:null);close();patchContar(c);drawChips(c);b.focus()};
- a.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();ok()}else if(ev.key==='Escape'){close();b.focus()}});
- a.addEventListener('blur',()=>setTimeout(ok,0));
-});
-tb.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('[data-pw]'))return;e.preventDefault();const n=e.target.closest('tr').nextElementSibling?.querySelector('[data-pw]');if(n)n.focus();else e.target.blur()});
+ptb.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('[data-pw]'))return;e.preventDefault();const n=e.target.closest('tr').nextElementSibling?.querySelector('[data-pw]');if(n)n.focus();else e.target.blur()});
 ptb.addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
 ptb.addEventListener('focusout',()=>setTimeout(drawPesos,0));
 $('#wMode').addEventListener('change',()=>{const c=cur();if(c)$('#wa').value=waText(c,$('#wMode').value)});
