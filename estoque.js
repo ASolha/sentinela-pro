@@ -331,7 +331,7 @@ function drawContar(c){
  const sig=[c?.id,m.id,RW,RP,P.av,SZ.map(r=>kOf(r[0])+(r[6]?'x':'')).join(',')].join('|');
  if(sig!==drawn){
   drawn=sig;
-  $('#th').innerHTML=`<tr><th>Aro</th><th>Estoque (g)</th><th>Caixa (g)</th>${P.av?'<th>Avulsas (un.)</th>':''}<th>Total</th><th>Pedido</th></tr>`;
+  $('#th').innerHTML=`<tr><th>Aro</th><th>Estoque (g)</th><th>Caixa (g)</th>${P.av?'<th>Avulsas (un.)</th>':''}<th class="num">Total</th><th>Pedido</th></tr>`;
   const inp=(f,a,lab,dis,cls)=>`<input data-f="${f}" inputmode="${f==='e'||f==='x'?'decimal':'numeric'}" autocomplete="off" enterkeyhint="next" aria-label="${lab} aro ${fmtA(a)}"${dis?' disabled':''}${cls?` class="${cls}"`:''}>`;
   $('#tb').innerHTML=SZ.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"${s[6]?' class="old" title="Aro excluído do modelo; aparece aqui porque tem dados nesta contagem"':''}><td class="aro"><b>${fmtA(a)}</b></td>${['e','x'].map(f=>`<td><div class="pk" data-cell="${f}" data-a="${fmtA(a)}"></div></td>`).join('')}${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
  }
@@ -360,7 +360,7 @@ function patchContar(c){
   const fim=!!(md.ok||c.status==='enviada'||c.fixa);tr.classList.toggle('z',fim&&x.tot===0);
   ped+=x.p;ge+=x.qe;gx+=x.qx;gu+=x.u;
  }
- $('#tf').innerHTML=`<tr><td>Total</td><td>${fmt(ge)}</td><td>${fmt(gx)}</td>${P.av?`<td>${fmt(gu)}</td>`:''}<td>${fmt(md.tot)}</td><td>${ped?fmt(ped):''}</td></tr>`;
+ $('#tf').innerHTML=`<tr><td>Total</td><td>${fmt(ge)}</td><td>${fmt(gx)}</td>${P.av?`<td>${fmt(gu)}</td>`:''}<td class="num">${fmt(md.tot)}</td><td>${ped?fmt(ped):''}</td></tr>`;
  $('#mTot').textContent=fmt(md.tot);
  $('#mPrev').textContent='alianças';
 }

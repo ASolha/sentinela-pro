@@ -124,44 +124,48 @@ p.lead { max-width: 75ch; margin: 4px 0; color: var(--fg-muted); font-size: 13px
 
 /* Grade de contagem */
 table.grid { width: 100%; border-collapse: collapse; margin-top: 6px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+/* Títulos e campos começam na mesma linha vertical: tudo à esquerda, com o mesmo recuo (10px) no título e na célula.
+   Só a coluna Total (número calculado) fica à direita, com o título também à direita. */
 .grid th {
-  padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap;
+  padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap;
   font-size: 12px; font-weight: 500; color: var(--fg-subtle);
 }
-.grid th:first-child, .grid td:first-child { text-align: left; }
-.grid td { padding: 5px 10px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: top; }
+.grid td { padding: 5px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.grid th.num, .grid td.num, .grid td.tot { text-align: right; }
 .grid tbody tr:last-child td { border-bottom: 0; }
 .grid small { display: block; min-height: 1.3em; font-size: 12px; line-height: 1.3; color: var(--fg-subtle); }
+.aro { width: 64px; }
 .aro b { font-size: 15px; font-weight: 600; line-height: 34px; }
+.tot { width: 90px; }
 .tot b { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; line-height: 34px; }
 tr.z .tot b::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--alert-solid); }
 .grid tfoot td { padding: 9px 10px; border-top: 1px solid var(--border-strong); border-bottom: 0; font-weight: 600; }
 .grid input {
-  width: 100%; max-width: 116px; height: 34px; padding: 0 9px; text-align: right;
+  flex: none; width: 100px; height: 34px; padding: 0 9px; text-align: right;
   background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 7px; font-size: 14px;
 }
 .grid input:hover:not(:disabled) { border-color: var(--border-strong); }
 .grid input:focus { background: var(--bg); border-color: var(--gold); }
 .grid input:disabled { background: transparent; border-color: transparent; color: var(--fg); opacity: 1; -webkit-text-fill-color: var(--fg); }
-.grid input.ped { max-width: 80px; }
+.grid input.ped { width: 72px; }
 .grid tr.old .aro b { color: var(--fg-subtle); text-decoration: line-through; }
 input.bad { border-color: var(--alert-solid) !important; }
 
-/* Mais de um pacote no mesmo aro */
-.fw { display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
-.fw input { flex: 1 1 auto; }
+/* Mais de um pacote no mesmo aro: os campos ficam lado a lado na mesma linha do aro, com um "+" discreto entre eles. */
+.pk { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; }
+.fw { display: flex; gap: 4px; align-items: center; }
+.pk .fw + .fw::before { content: '+'; color: var(--fg-subtle); font-size: 13px; padding: 0 1px; }
+.pk:has(.fw + .fw) input:not(:disabled) { border-color: var(--border-strong); background: var(--bg); }
+/* Botão de somar outro pacote: só aparece com o mouse em cima da célula (e só se o último campo tiver valor).
+   Ocupa o lugar mesmo escondido, para nada pular de lugar quando ele aparece. Pelo teclado, "320+100" no campo soma igual. */
 .plus {
   flex: none; width: 28px; height: 34px; padding: 0; border-radius: 7px;
   border: 1px solid var(--border-strong); background: var(--bg); color: var(--fg-muted);
-  font-size: 17px; line-height: 1; cursor: pointer;
+  font-size: 17px; line-height: 1; cursor: pointer; visibility: hidden;
 }
+.plus[hidden] { display: block !important; visibility: hidden !important; }
+td:hover > .pk .plus { visibility: visible; }
 .plus:hover { background: var(--bg-hover); color: var(--fg); }
-.plus[hidden] { display: none !important; }
-.pk { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
-.pk .fw { justify-content: flex-end; }
-.pk .plus[hidden] { display: block !important; visibility: hidden; }
-.pk .fw:not(:last-child) { padding-right: 32px; }
-.pk:has(.fw + .fw) input:not(:disabled) { border-color: var(--border-strong); background: var(--bg); }
 
 .warn { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; color: var(--warning); font-size: 12px; }
 .warn::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--warning-solid); }
