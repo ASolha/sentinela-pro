@@ -529,20 +529,42 @@ async function saveFile(name,data,msgEl){
 }
 async function excel(){
  const c=cur(),msg=$('#rmsg');if(!c)return;msg.textContent='Montando o Excel…';
- try{if(!window.XLSX)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')}catch{msg.textContent='Não consegui carregar o gerador de Excel. Confira a internet.';return}
- const pv=loadedPrev(c);
- const head=['Categoria','Modelo','Aro','Peso médio (g)','Peso estoque (g)','Peso caixa (g)','Pacotes estoque','Pacotes caixa','Avulsas','Qtd estoque','Qtd caixa','Total'].concat(pv?['Anterior ('+pv.nome+')','Diferença']:[],['Pedido']);
- const rows=[head],ped=[['Modelo','Aro','Total em estoque','Pedido']],res=[['Modelo','Total'].concat(pv?['Anterior','Diferença']:[],['Pedido'])];
- for(const m of CAT){const md=modOf(c,m.id);if(!md.done)continue;
-  for(const s of m.s){const k=kOf(s[0]),x=rowOf(c,m.id,k),y=pv?rowOf(pv,m.id,k).tot:null;
-   rows.push([m.cat,m.name,s[0],x.w,x.r.e??'',x.r.x??'',Array.isArray(x.r.eL)?x.r.eL.join(' + '):'',Array.isArray(x.r.xL)?x.r.xL.join(' + '):'',x.r.u??'',x.qe,x.qx,x.tot].concat(pv?[y,x.tot-y]:[],[x.p||'']));
-   if(x.p)ped.push([m.name,s[0],x.tot,x.p])}
-  const y=pv?modOf(pv,m.id).tot:null;res.push([m.name,md.tot].concat(pv?[y,md.tot-y]:[],[md.ped||'']))}
+ try{if(!window.XLSX)await loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js')}catch{msg.textContent='Não consegui carregar o gerador de Excel. Confira a internet.';return}
+ const pv=loadedPrev(c),T=countTot(c);
+ const AROS=[...new Set(CAT.flatMap(m=>m.s.map(s=>s[0])))].sort((a,b)=>a-b);
+ const feitos=CAT.filter(m=>modOf(c,m.id).done),faltam=CAT.filter(m=>!modOf(c,m.id).done).map(m=>m.name);
+ const sub=c.fixa?'Contagem da planilha':`Contagem de ${fdate(c.data)} · ${fmt(T.t)} alianças`;
+ const grade=(titulo,val,lista)=>{const a=[[`${titulo} — ${c.nome}`],[sub],[],['Modelo',...AROS,'Total']];const soma=AROS.map(()=>0);let st=0;
+  for(const m of lista){const tem=new Set(m.s.map(s=>s[0]));let t=0;const r=[m.name,...AROS.map((ar,i)=>{if(!tem.has(ar))return '';const v=val(m,kOf(ar));t+=v;soma[i]+=v;return v})];st+=t;r.push(t);a.push(r)}
+  a.push(['Total',...soma,st]);return a};
  const X=window.XLSX,wb=X.utils.book_new();
- const sh=(a,w)=>{const s=X.utils.aoa_to_sheet(a);s['!cols']=w.map(n=>({wch:n}));return s};
- X.utils.book_append_sheet(wb,sh(rows,[14,24,6,13,15,13,16,16,9,11,10,8,18,11,8]),'Contagem');
- X.utils.book_append_sheet(wb,sh(res,[26,10,10,11,8]),'Por modelo');
- X.utils.book_append_sheet(wb,sh(ped,[26,6,16,8]),'Pedido');
+ const VERDE='0E3B2E',OURO='FBEFCC',ROSA='FFE0E8',CINZA='F2F6F3',bd={style:'thin',color:{rgb:'D5DDD8'}},borda={top:bd,bottom:bd,left:bd,right:bd};
+ const sh=(a,w,mg,o={})=>{const s=X.utils.aoa_to_sheet(a);s['!cols']=w.map(n=>({wch:n}));if(mg)s['!merges']=mg;
+  const hr=o.hr??0,nc=a[hr]?.length||0,n0=o.grade?1:2;
+  a.forEach((row,r)=>row.forEach((v,ci)=>{const cell=s[X.utils.encode_cell({r,c:ci})];if(!cell)return;const st={font:{name:'Calibri',sz:11},alignment:{vertical:'center'}};
+   if(o.grade&&r===0){st.font={name:'Calibri',sz:15,bold:true,color:{rgb:VERDE}}}
+   else if(o.grade&&r===1){st.font={name:'Calibri',sz:11,italic:true,color:{rgb:'5B6A63'}}}
+   else if(r===hr){st.font={name:'Calibri',sz:11,bold:true,color:{rgb:'FFFFFF'}};st.fill={fgColor:{rgb:VERDE}};st.alignment={horizontal:ci<n0?'left':'center',vertical:'center'};st.border=borda}
+   else if(r>hr&&ci<nc&&(!o.grade||r<=o.fim)){st.border=borda;if(ci>=n0&&o.grade)st.alignment={horizontal:'center',vertical:'center'};
+    if(o.grade&&r===o.fim){st.font={name:'Calibri',sz:11,bold:true};st.fill={fgColor:{rgb:CINZA}}}
+    else if(o.grade&&ci===nc-1){st.font={name:'Calibri',sz:11,bold:true};st.fill={fgColor:{rgb:OURO}}}
+    else if(o.zero&&ci>=n0&&v===0){st.fill={fgColor:{rgb:ROSA}};st.font={name:'Calibri',sz:11,bold:true,color:{rgb:'9B1C3A'}}}
+    else if(o.ped&&ci>=n0&&typeof v==='number'&&v>0){st.fill={fgColor:{rgb:OURO}};st.font={name:'Calibri',sz:11,bold:true}}
+    if(o.dif!=null&&ci===o.dif&&typeof v==='number'&&v<0)st.font={name:'Calibri',sz:11,color:{rgb:'9B1C3A'}}}
+   cell.s=st}));
+  return s};
+ const wg=[24,...AROS.map(()=>5),8],mg=[{s:{r:0,c:0},e:{r:0,c:AROS.length+1}},{s:{r:1,c:0},e:{r:1,c:AROS.length+1}}];
+ const est=grade('Estoque de alianças',(m,k)=>rowOf(c,m.id,k).tot,feitos);
+ if(faltam.length)est.push([],['Ainda não contados: '+faltam.join(', ')]);
+ X.utils.book_append_sheet(wb,sh(est,wg,mg,{grade:1,hr:3,fim:4+feitos.length,zero:1}),'Estoque');
+ const comPed=feitos.filter(m=>modOf(c,m.id).ped>0);
+ X.utils.book_append_sheet(wb,sh(comPed.length?grade('Pedido',(m,k)=>rowOf(c,m.id,k).p||0,comPed).map(r=>r.map(v=>v===0?'':v)):[[`Pedido — ${c.nome}`],['Nenhum pedido preenchido nesta contagem.']],wg,mg,comPed.length?{grade:1,hr:3,fim:4+comPed.length,ped:1}:{grade:1,hr:9}),'Pedido');
+ const res=[['Modelo','Categoria','Total em estoque'].concat(pv?[pv.nome,'Diferença']:[],['Pedido'])];
+ for(const m of feitos){const md=modOf(c,m.id),y=pv?modOf(pv,m.id).tot:null;res.push([m.name,m.cat,md.tot].concat(pv?[y,md.tot-y]:[],[md.ped||'']))}
+ X.utils.book_append_sheet(wb,sh(res,[26,16,16].concat(pv?[18,11]:[],[8]),null,{dif:pv?4:null}),'Por modelo');
+ const det=[['Categoria','Modelo','Aro','Peso médio (g)','Peso estoque (g)','Peso caixa (g)','Pacotes estoque','Pacotes caixa','Avulsas','Qtd estoque','Qtd caixa','Total','Pedido']];
+ for(const m of feitos)for(const s of m.s){const k=kOf(s[0]),x=rowOf(c,m.id,k);det.push([m.cat,m.name,s[0],x.w,x.r.e??'',x.r.x??'',Array.isArray(x.r.eL)?x.r.eL.join(' + '):'',Array.isArray(x.r.xL)?x.r.xL.join(' + '):'',x.r.u??'',x.qe,x.qx,x.tot,x.p||''])}
+ X.utils.book_append_sheet(wb,sh(det,[14,24,6,13,15,13,16,16,9,11,10,8,8]),'Detalhe da pesagem');
  const out=X.write(wb,{bookType:'xlsx',type:'array'});
  await saveFile('Estoque alianças - '+c.nome.replace(/[\\/:*?"<>|]/g,'-')+'.xlsx',new Blob([out]),msg);
 }
