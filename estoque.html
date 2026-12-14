@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Estoque de alianças — Sentinela Pro</title>
+  <link rel="stylesheet" href="estoque.css" />
+</head>
+<body>
+  <div id="es-app">
+    <header class="es-header">
+      <svg class="es-mark" viewBox="0 0 34 26" aria-hidden="true"><circle cx="12" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="22" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="2.6" opacity=".6"/></svg>
+      <div class="es-titles">
+        <h1>Estoque de alianças</h1>
+        <p class="es-sub">Contagem por peso · pedido para o Bruno</p>
+      </div>
+      <span class="es-grow"></span>
+      <label class="es-cnt"><span>Contagem</span><select id="selC"></select></label>
+      <span class="save" id="save" data-s="load">Carregando…</span>
+      <span id="es-user" class="es-user">—</span>
+    </header>
+
+    <nav class="tabs" aria-label="Seções">
+      <button type="button" data-tab="contar">Contar</button>
+      <button type="button" data-tab="resumo">Resumo p/ Bruno</button>
+      <button type="button" data-tab="pesos">Modelos e pesos</button>
+      <button type="button" data-tab="contagens">Contagens e backup</button>
+    </nav>
+
+    <main>
+      <p class="note" id="note"></p>
+      <div id="picker">
+        <div class="chips" id="cats" aria-label="Categoria"></div>
+        <div class="chips" id="mods" aria-label="Modelo"></div>
+      </div>
+
+      <section id="v-contar">
+        <div class="banner" id="banner"></div>
+        <div class="mhead">
+          <div><h2 id="mName"></h2><p class="lead" id="mInfo"></p></div>
+          <div class="big"><b id="mTot">0</b><span id="mPrev">alianças</span></div>
+        </div>
+        <p class="note" id="mNote"></p>
+        <table class="grid" id="tbl"><thead id="th"></thead><tbody id="tb"></tbody><tfoot id="tf"></tfoot></table>
+        <div class="navm">
+          <button type="button" class="btn" id="prevM">← Anterior</button>
+          <button type="button" class="btn" id="okM" aria-pressed="false">Modelo conferido</button>
+          <label class="chk"><input type="checkbox" id="showAv" />Unidades avulsas</label>
+          <button type="button" class="btn pri" id="nextM">Próximo modelo →</button>
+        </div>
+      </section>
+
+      <section id="v-resumo" class="hide">
+        <div id="rhead"></div>
+        <div class="actions">
+          <select id="wMode" aria-label="Tipo de texto"><option value="full">Texto com o estoque completo</option><option value="ped">Texto só com o pedido</option></select>
+          <button type="button" class="btn pri" id="bCopy">Copiar texto para WhatsApp</button>
+          <button type="button" class="btn" id="bXls">Baixar Excel</button>
+          <button type="button" class="btn" id="bSent"></button>
+        </div>
+        <p class="msg" id="rmsg" role="status"></p>
+        <textarea id="wa" rows="7" readonly aria-label="Texto para enviar"></textarea>
+        <div id="rmods"></div>
+      </section>
+
+      <section id="v-pesos" class="hide">
+        <div class="mhead"><div><h2 id="pName"></h2><p class="lead">Aros que o modelo tem e o peso médio de uma aliança de cada aro, em gramas (é o número que divide o peso da balança). Mudar aqui vale para as contagens abertas; contagens enviadas guardam os pesos da época.</p></div></div>
+        <p class="note" id="pNote"></p>
+        <table class="grid" id="ptbl"><thead><tr><th>Aro</th><th>Peso médio (g)</th><th>Na planilha</th><th>Ref.</th><th></th></tr></thead><tbody id="ptb"></tbody></table>
+        <p class="gonel" id="pGone"></p>
+        <form class="newc" id="fAro">
+          <label>Adicionar aro<input id="aAro" inputmode="decimal" autocomplete="off" placeholder="ex.: 13,5" maxlength="5" /></label>
+          <label>Peso médio de uma aliança (g)<input id="aPeso" inputmode="decimal" autocomplete="off" placeholder="ex.: 2,15" maxlength="8" /></label>
+          <button class="btn pri">Adicionar aro</button>
+        </form>
+        <p class="banner" id="pMsg" role="status"></p>
+      </section>
+
+      <section id="v-contagens" class="hide">
+        <h2>Contagens</h2>
+        <form class="newc" id="fNew">
+          <label>Nome da contagem<input id="nNome" required maxlength="60" /></label>
+          <label>Data<input id="nData" type="date" required /></label>
+          <button class="btn pri">Começar nova contagem</button>
+        </form>
+        <table class="clist" id="clist"></table>
+        <h3>Cópia de segurança</h3>
+        <p class="lead" id="bakInfo"></p>
+        <div class="actions">
+          <button type="button" class="btn" id="bBak">Baixar backup (.json)</button>
+          <label class="btn" for="fRest">Restaurar de um backup</label><input type="file" id="fRest" accept=".json,application/json" class="hide" />
+        </div>
+        <div class="banner" id="restMsg"></div>
+      </section>
+    </main>
+  </div>
+  <script src="estoque.js"></script>
+</body>
+</html>
