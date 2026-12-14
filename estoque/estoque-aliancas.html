@@ -115,6 +115,15 @@ textarea{width:100%;background:var(--soft);border:1px solid var(--line);border-r
 .row-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .row-acts .btn{padding:6px 12px;min-height:40px;font-size:14px}
 p.lead{max-width:70ch;color:var(--mut);margin:6px 0}
+.btn.danger{border-color:var(--zeroink);color:var(--zeroink)}
+.gonel{margin:12px 0 0;font-size:15px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.gonel:empty{display:none}
+.gone{display:inline-flex;align-items:center;gap:6px;background:var(--soft);border-radius:10px;padding:4px 4px 4px 12px;font-weight:700}
+.gone .btn{padding:4px 10px;min-height:36px;font-size:14px}
+#ptbl .row-acts .btn{padding:6px 10px;min-height:40px;font-size:14px}
+#ptb .row-acts{justify-content:flex-start}
+#pMsg:empty{display:none}
+.grid tr.old .aro b{color:var(--mut);text-decoration:line-through}
 .hide{display:none!important}
 @media(max-width:600px){
  .plus{width:28px;font-size:20px}
@@ -146,7 +155,7 @@ p.lead{max-width:70ch;color:var(--mut);margin:6px 0}
  <nav class="wrap tabs" aria-label="Seções">
   <button data-tab="contar">Contar</button>
   <button data-tab="resumo">Resumo p/ Bruno</button>
-  <button data-tab="pesos">Pesos médios</button>
+  <button data-tab="pesos">Modelos e pesos</button>
   <button data-tab="contagens">Contagens e backup</button>
  </nav>
 </header>
@@ -184,9 +193,16 @@ p.lead{max-width:70ch;color:var(--mut);margin:6px 0}
  </section>
 
  <section id="v-pesos" class="hide">
-  <div class="mhead"><div><h2 id="pName"></h2><p class="lead">Peso médio de uma aliança, em gramas. É o número que divide o peso da balança. Mudar aqui vale para as contagens abertas; contagens enviadas guardam os pesos da época. Apagar o campo volta ao valor da planilha.</p></div></div>
+  <div class="mhead"><div><h2 id="pName"></h2><p class="lead">Aros que o modelo tem e o peso médio de uma aliança de cada aro, em gramas (é o número que divide o peso da balança). Mudar aqui vale para as contagens abertas; contagens enviadas guardam os pesos da época.</p></div></div>
   <p class="note" id="pNote"></p>
   <table class="grid" id="ptbl"><thead><tr><th>Aro</th><th>Peso médio (g)</th><th>Na planilha</th><th>Ref.</th><th></th></tr></thead><tbody id="ptb"></tbody></table>
+  <p class="gonel" id="pGone"></p>
+  <form class="newc" id="fAro">
+   <label>Adicionar aro<input id="aAro" inputmode="decimal" autocomplete="off" placeholder="ex.: 13,5" maxlength="5"></label>
+   <label>Peso médio de uma aliança (g)<input id="aPeso" inputmode="decimal" autocomplete="off" placeholder="ex.: 2,15" maxlength="8"></label>
+   <button class="btn pri">Adicionar aro</button>
+  </form>
+  <p class="banner" id="pMsg" role="status"></p>
  </section>
 
  <section id="v-contagens" class="hide">
@@ -262,7 +278,7 @@ const okId=s=>typeof s==='string'&&/^[A-Za-z0-9_~:@+-]{1,80}$/.test(s);
 function merge(a,b){for(const k in b){const v=b[k];if(v&&typeof v==='object'&&!Array.isArray(v)){if(!a[k]||typeof a[k]!=='object')a[k]={};merge(a[k],v)}else a[k]=v}return a}
 
 /* ---------- estado ---------- */
-const S={counts:{},items:{},pesos:{},loaded:{}};
+const S={counts:{},items:{},pesos:{},mods:{},loaded:{}};
 S.counts[JUL]={id:JUL,nome:'Julho 2026 (planilha)',data:'2026-07-01',criado:0,status:'enviada',fixa:1};
 S.items[JUL]={};S.loaded[JUL]=1;
 CAT.forEach(m=>{const rows={};m.s.forEach(r=>{if(r[2]!=null||r[3]!=null)rows[kOf(r[0])]={e:r[2]??null,x:r[3]??null}});S.items[JUL][m.id]={rows,ok:true}});
@@ -278,9 +294,17 @@ const ready={counts:false,pesos:false,items:null};
 
 /* ---------- cálculo ---------- */
 const curW=(mid,k)=>{const o=S.pesos[mid]?.[k];return o!=null?o:ORIG[mid][k]};
+const aOf=k=>Number(String(k).replace('_','.'));
+/* aros do modelo hoje: os da planilha menos os excluídos, mais os adicionados */
+function sizesOf(mid){const m=BY[mid],md=S.mods[mid]||{},rm=md.rm||{},add=md.add||{};const l=m.s.filter(r=>!rm[kOf(r[0])]);
+ for(const [k,a] of Object.entries(add))if(a!=null&&!m.s.some(r=>kOf(r[0])===k))l.push([a,null,null,null,null,1]);return l.sort((x,y)=>x[0]-y[0])}
+/* numa contagem: os aros de hoje mais os que já tinham dados nela (para nenhum número sumir) */
+function sizesFor(c,mid){const l=sizesOf(mid);if(!c)return l;const ks=new Set(l.map(r=>kOf(r[0])));const rows=S.items[c.id]?.[mid]?.rows||{};
+ for(const [k,r] of Object.entries(rows))if(!ks.has(k)&&r&&(r.e!=null||r.x!=null||r.u!=null||r.p)){const o=BY[mid].s.find(z=>kOf(z[0])===k);l.push(o?[o[0],o[1],o[2]??null,o[3]??null,o[4]??null,0,1]:[aOf(k),null,null,null,null,1,1])}
+ return l.sort((x,y)=>x[0]-y[0])}
 function wOf(c,mid,k){if(c.fixa)return ORIG[mid][k];const f=c.pesos?.[mid]?.[k];return f!=null?f:curW(mid,k)}
 function rowOf(c,mid,k){const r=S.items[c.id]?.[mid]?.rows?.[k]||{};const w=wOf(c,mid,k);const qe=qty(r.e,w),qx=qty(r.x,w),u=r.u||0;return{r,w,qe,qx,u,tot:qe+qx+u,has:r.e!=null||r.x!=null||r.u!=null,p:r.p||0}}
-function modOf(c,mid){let tot=0,n=0,ped=0;if(c)for(const s of BY[mid].s){const x=rowOf(c,mid,kOf(s[0]));tot+=x.tot;if(x.has)n++;ped+=x.p}const ok=!!(c&&S.items[c.id]?.[mid]?.ok);return{tot,n,ped,ok,done:ok||n>0}}
+function modOf(c,mid){let tot=0,n=0,ped=0;if(c)for(const s of sizesFor(c,mid)){const x=rowOf(c,mid,kOf(s[0]));tot+=x.tot;if(x.has)n++;ped+=x.p}const ok=!!(c&&S.items[c.id]?.[mid]?.ok);return{tot,n,ped,ok,done:ok||n>0}}
 function countTot(c){let t=0,n=0,ped=0;CAT.forEach(m=>{const x=modOf(c,m.id);t+=x.tot;if(x.done)n++;ped+=x.ped});return{t,n,ped}}
 const sorted=()=>Object.values(S.counts).sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))||(b.criado||0)-(a.criado||0));
 const cur=()=>S.counts[P.cid]||null;
@@ -289,7 +313,7 @@ const loadedPrev=c=>{const p=prevOf(c);return p&&S.loaded[p.id]?p:null};
 const notReady=c=>mode!=='local'&&!(c&&c.fixa)&&ready.items!==c?.id;
 const roW=c=>!c||c.fixa||c.status==='enviada'||ro||!mode||notReady(c);
 const roP=c=>!c||c.fixa||ro||!mode||notReady(c);
-function suspect(mid,k,w){const m=BY[mid];const i=m.s.findIndex(s=>kOf(s[0])===k);if(w==null||w<=0)return true;if(i>0){const pw=curW(mid,kOf(m.s[i-1][0]));if(pw&&w<pw*.6)return true}return false}
+function suspect(mid,k,w){const l=sizesOf(mid);const i=l.findIndex(s=>kOf(s[0])===k);if(w==null||w<=0)return true;if(i>0){const pw=curW(mid,kOf(l[i-1][0]));if(pw&&w<pw*.6)return true}return false}
 
 /* ---------- gravação ---------- */
 const Q={},EX=new Set();let inflight=0;
@@ -315,20 +339,22 @@ function fail(e){
  else if(e?.code==='quota_exceeded'){status('err');note('O espaço do banco de dados acabou. Exclua contagens antigas (depois de baixar um backup).')}
  else{status('err');note('Não consegui salvar a última alteração. Confira a conexão e digite de novo o último valor.')}
 }
-function saveLocal(){{try{const counts={},items={};for(const c of Object.values(S.counts))if(!c.fixa){counts[c.id]=c;items[c.id]=S.items[c.id]||{}}localStorage.setItem(LK,JSON.stringify({counts,items,pesos:S.pesos}));status('local')}catch{status('err','Não foi possível salvar neste navegador')}}}
+function saveLocal(){{try{const counts={},items={};for(const c of Object.values(S.counts))if(!c.fixa){counts[c.id]=c;items[c.id]=S.items[c.id]||{}}localStorage.setItem(LK,JSON.stringify({counts,items,pesos:S.pesos,mods:S.mods}));status('local')}catch{status('err','Não foi possível salvar neste navegador')}}}
 function setRow(cid,mid,k,f,v){
  const it=S.items[cid]||(S.items[cid]={});const d=it[mid]||(it[mid]={rows:{}});d.rows||(d.rows={});(d.rows[k]||(d.rows[k]={}))[f]=v;
  persist('itens/'+cid+'__'+mid,{rows:{[k]:{[f]:v}}},()=>({c:cid,m:mid,ok:!!S.items[cid][mid].ok,rows:clone(S.items[cid][mid].rows)}));
 }
 function setOk(cid,mid,v){const it=S.items[cid]||(S.items[cid]={});const d=it[mid]||(it[mid]={rows:{}});d.ok=v;
  persist('itens/'+cid+'__'+mid,{ok:v},()=>({c:cid,m:mid,ok:v,rows:clone(d.rows||{})}))}
-function setPeso(mid,k,v){const p=S.pesos[mid]||(S.pesos[mid]={});p[k]=v;persist('pesos/'+mid,{w:{[k]:v}},()=>({w:clone(S.pesos[mid])}))}
+const fullPeso=mid=>()=>({w:clone(S.pesos[mid]||{}),rm:clone(S.mods[mid]?.rm||{}),add:clone(S.mods[mid]?.add||{})});
+function setPeso(mid,k,v){const p=S.pesos[mid]||(S.pesos[mid]={});p[k]=v;persist('pesos/'+mid,{w:{[k]:v}},fullPeso(mid))}
+function setMod(mid,f,k,v){const md=S.mods[mid]||(S.mods[mid]={});(md[f]||(md[f]={}))[k]=v;persist('pesos/'+mid,{[f]:{[k]:v}},fullPeso(mid))}
 function applyPending(prefix,fn){for(const [p,e] of Object.entries(Q))if(e.t&&p.startsWith(prefix))fn(p,e.patch)}
 
 /* ---------- conexão ---------- */
 function startLocal(why){
  mode='local';
- try{const d=JSON.parse(localStorage.getItem(LK)||'null');if(d){for(const [id,c] of Object.entries(d.counts||{}))if(id!==JUL&&okId(id)){S.counts[id]={...c,id};S.items[id]=d.items?.[id]||{};S.loaded[id]=1}S.pesos=d.pesos||{}}}catch{}
+ try{const d=JSON.parse(localStorage.getItem(LK)||'null');if(d){for(const [id,c] of Object.entries(d.counts||{}))if(id!==JUL&&okId(id)){S.counts[id]={...c,id};S.items[id]=d.items?.[id]||{};S.loaded[id]=1}S.pesos=d.pesos||{};S.mods=d.mods||{}}}catch{}
  ready.counts=ready.pesos=true;status('local');
  if(why)note(why);
  pickDefault();
@@ -344,8 +370,8 @@ function startDb(){
   if(ready.counts&&!S.counts[P.cid])pickDefault();else refresh();
  },e=>{clearTimeout(t);dbErr(e)});
  db.collection('pesos').onSnapshot(s=>{
-  const n={};s.docs.forEach(d=>{EX.add('pesos/'+d.id);n[d.id]=clone(d.data()?.w)||{}});
-  S.pesos=n;applyPending('pesos/',(p,patch)=>{const mid=p.slice(6);merge(S.pesos[mid]||(S.pesos[mid]={}),patch.w||{})});
+  const n={},md={};s.docs.forEach(d=>{EX.add('pesos/'+d.id);const v=clone(d.data())||{};n[d.id]=v.w||{};md[d.id]={rm:v.rm||{},add:v.add||{}}});
+  S.pesos=n;S.mods=md;applyPending('pesos/',(p,patch)=>{const mid=p.slice(6);merge(S.pesos[mid]||(S.pesos[mid]={}),patch.w||{});const m=S.mods[mid]||(S.mods[mid]={});if(patch.rm)merge(m.rm||(m.rm={}),patch.rm);if(patch.add)merge(m.add||(m.add={}),patch.add)});
   if(!s.metadata.fromCache)ready.pesos=true;refresh();
  },dbErr);
 }
@@ -405,14 +431,15 @@ function drawContar(c){
  else if(notReady(c))b.innerHTML=`<span>Carregando esta contagem…</span>`;
  else b.innerHTML='';
  $('#mName').textContent=m.name;
- $('#mInfo').textContent=m.cat+' · aros '+fmtA(m.s[0][0])+' a '+fmtA(m.s[m.s.length-1][0]);
+ const SZ=sizesFor(c,m.id);
+ $('#mInfo').textContent=m.cat+(SZ.length?' · aros '+fmtA(SZ[0][0])+' a '+fmtA(SZ[SZ.length-1][0]):'');
  $('#mNote').textContent='';
- const sig=[c?.id,m.id,RW,RP,P.av].join('|');
+ const sig=[c?.id,m.id,RW,RP,P.av,SZ.map(r=>kOf(r[0])+(r[6]?'x':'')).join(',')].join('|');
  if(sig!==drawn){
   drawn=sig;
   $('#th').innerHTML=`<tr><th>Aro</th><th>Estoque (g)</th><th>Caixa (g)</th>${P.av?'<th>Avulsas (un.)</th>':''}<th>Total</th><th>Pedido</th></tr>`;
   const inp=(f,a,lab,dis,cls)=>`<input data-f="${f}" inputmode="${f==='e'||f==='x'?'decimal':'numeric'}" autocomplete="off" enterkeyhint="next" aria-label="${lab} aro ${fmtA(a)}"${dis?' disabled':''}${cls?` class="${cls}"`:''}>`;
-  $('#tb').innerHTML=m.s.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"><td class="aro"><b>${fmtA(a)}</b></td>${['e','x'].map(f=>`<td><div class="pk" data-cell="${f}" data-a="${fmtA(a)}"></div></td>`).join('')}${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
+  $('#tb').innerHTML=SZ.map(s=>{const a=s[0];return `<tr data-k="${kOf(a)}"${s[6]?' class="old" title="Aro excluído do modelo; aparece aqui porque tem dados nesta contagem"':''}><td class="aro"><b>${fmtA(a)}</b></td>${['e','x'].map(f=>`<td><div class="pk" data-cell="${f}" data-a="${fmtA(a)}"></div></td>`).join('')}${P.av?`<td>${inp('u',a,'Avulsas',RW)}</td>`:''}<td class="tot"><b data-t></b></td><td>${inp('p',a,'Pedido',RP,'ped')}</td></tr>`}).join('');
  }
  patchContar(c);
  const ok=!!S.items[c?.id]?.[m.id]?.ok;
@@ -436,7 +463,7 @@ function patchContar(c){
   for(const cell of tr.querySelectorAll('.pk')){if(cell.contains(act))continue;const vals=pkVals(x.r,cell.dataset.cell),cur=[...cell.querySelectorAll('input')].map(i=>i.value);
    if(!cur.length||cur.length!==Math.max(1,vals.length)||cur.some((v,i)=>v!==inVal(vals[i])))drawCell(cell,vals,roW(c))}
   tr.querySelector('[data-t]').textContent=fmt(x.tot);
-  const fim=md.ok||c.status==='enviada'||c.fixa;tr.classList.toggle('z',fim&&x.tot===0);
+  const fim=!!(md.ok||c.status==='enviada'||c.fixa);tr.classList.toggle('z',fim&&x.tot===0);
   let pvt='';if(pv){const y=rowOf(pv,m.id,k);pt+=y.tot;const d=x.tot-y.tot;pvt='antes '+fmt(y.tot)+((x.has||fim)&&d?` (${d>0?'+':'−'}${fmt(Math.abs(d))})`:'')}
   ped+=x.p;ge+=x.qe;gx+=x.qx;gu+=x.u;
  }
@@ -444,7 +471,7 @@ function patchContar(c){
  $('#mTot').textContent=fmt(md.tot);
  $('#mPrev').textContent='alianças';
 }
-function strip(c,m,pv){return '<div class="strip">'+m.s.map(s=>{const k=kOf(s[0]),x=rowOf(c,m.id,k);const t=pv?rowOf(pv,m.id,k).tot:null;return `<div class="cell${x.tot===0?' z':''}${x.p?' p':''}" title="${pv?esc(pv.nome)+': '+t:''}"><span>${fmtA(s[0])}</span><b>${fmt(x.tot)}</b>${x.p?`<i>+${fmt(x.p)}</i>`:''}</div>`}).join('')+'</div>'}
+function strip(c,m,pv){return '<div class="strip">'+sizesFor(c,m.id).map(s=>{const k=kOf(s[0]),x=rowOf(c,m.id,k);const t=pv?rowOf(pv,m.id,k).tot:null;return `<div class="cell${x.tot===0?' z':''}${x.p?' p':''}" title="${pv?esc(pv.nome)+': '+t:''}"><span>${fmtA(s[0])}</span><b>${fmt(x.tot)}</b>${x.p?`<i>+${fmt(x.p)}</i>`:''}</div>`}).join('')+'</div>'}
 function drawResumo(c){
  if(!c){$('#rhead').innerHTML='';return}
  const pv=loadedPrev(c),T=countTot(c);let PT=null;if(pv){PT={t:0};CAT.forEach(m=>{if(modOf(c,m.id).done)PT.t+=modOf(pv,m.id).tot})}
@@ -467,7 +494,7 @@ function waText(c,modo){
  if(!c.fixa)L.push(`Contagem de ${fdate(c.data)} · total ${fmt(T.t)} un.`);
  const miss=[];let algum=false;
  for(const m of CAT){const x=modOf(c,m.id);if(!x.done){miss.push(m.name);continue}
-  const rows=m.s.map(s=>[s[0],rowOf(c,m.id,kOf(s[0]))]);
+  const rows=sizesFor(c,m.id).map(s=>[s[0],rowOf(c,m.id,kOf(s[0]))]);
   const ped=rows.filter(r=>r[1].p).map(r=>`aro ${fmtA(r[0])} ×${r[1].p}`);
   if(modo==='ped'){if(ped.length){algum=true;L.push('',`*${m.name}*`,ped.join(' · '))}continue}
   L.push('',`*${m.name}* — ${fmt(x.tot)} un.`,rows.map(r=>`${fmtA(r[0])}: ${r[1].tot}`).join(' · '));
@@ -479,20 +506,25 @@ function waText(c,modo){
 }
 let pdrawn='';
 function drawPesos(){
- const m=BY[P.mid],dis=(ro||!mode||(mode==='db'&&!ready.pesos));
+ const m=BY[P.mid],dis=(ro||!mode||(mode==='db'&&!ready.pesos)),SZ=sizesOf(m.id);
  $('#pName').textContent=m.name;$('#pNote').textContent=m.note||'';
- const sig=m.id+'|'+dis;
+ const sig=m.id+'|'+dis+'|'+SZ.map(r=>kOf(r[0])).join(',');
  if(sig!==pdrawn){pdrawn=sig;
-  $('#ptb').innerHTML=m.s.map(s=>{const k=kOf(s[0]);return `<tr data-k="${k}"><td class="aro"><b>${fmtA(s[0])}</b></td><td><input data-pw inputmode="decimal" autocomplete="off" aria-label="Peso médio aro ${fmtA(s[0])}"${dis?' disabled':''}><small data-pwn></small></td><td>${s[1]==null?'—':m.m4?`${fmt(s[1])} g ÷ 4 = ${fmt(s[1]/4)} g`:fmt(s[1])+' g'}</td><td>${s[4]!=null?fmtA(s[4]):''}</td><td><button class="btn" data-reset${dis?' disabled':''}>Voltar ao da planilha</button></td></tr>`}).join('');
+  $('#ptb').innerHTML=SZ.map(s=>{const k=kOf(s[0]);return `<tr data-k="${k}"><td class="aro"><b>${fmtA(s[0])}</b></td><td><input data-pw inputmode="decimal" autocomplete="off" aria-label="Peso médio aro ${fmtA(s[0])}"${dis?' disabled':''}><small data-pwn></small></td><td>${s[5]?'<span class="pill aberta">aro novo</span>':s[1]==null?'—':m.m4?`${fmt(s[1])} g ÷ 4 = ${fmt(s[1]/4)} g`:fmt(s[1])+' g'}</td><td>${s[4]!=null?fmtA(s[4]):''}</td><td><div class="row-acts"><button class="btn" data-reset${dis?' disabled':''}>Voltar ao da planilha</button><button class="btn" data-rm="${k}"${dis?' disabled':''}>Excluir aro</button></div></td></tr>`}).join('')||'<tr><td colspan="5" class="miss">Este modelo está sem aros. Adicione abaixo.</td></tr>';
+  const md=S.mods[m.id]||{},gone=m.s.filter(r=>md.rm?.[kOf(r[0])]);
+  $('#pGone').innerHTML=gone.length?`<b>Aros excluídos deste modelo:</b> `+gone.map(r=>`<span class="gone">${fmtA(r[0])} <button class="btn" data-back="${kOf(r[0])}"${dis?' disabled':''}>Trazer de volta</button></span>`).join(' '):'';
+  $('#fAro button').disabled=dis;
  }
  const act=document.activeElement;
- for(const tr of $('#ptb').rows){const k=tr.dataset.k,o=S.pesos[m.id]?.[k],w=curW(m.id,k),el=tr.querySelector('[data-pw]');
+ for(const tr of $('#ptb').rows){const k=tr.dataset.k;if(!k)continue;const o=S.pesos[m.id]?.[k],w=curW(m.id,k),el=tr.querySelector('[data-pw]');
   if(el!==act){el.value=w==null?'':String(w).replace('.',',');el.classList.remove('bad')}
-  const ch=o!=null&&o!==ORIG[m.id][k];
+  const orig=ORIG[m.id][k],ch=o!=null&&orig!=null&&o!==orig;
   tr.querySelector('[data-pwn]').innerHTML=(ch?'alterado':'')+(suspect(m.id,k,w)?'<span class="warn">confira</span>':'');
   tr.querySelector('[data-reset]').classList.toggle('hide',!ch);
  }
 }
+function rmAro(mid,k){if(BY[mid].s.some(r=>kOf(r[0])===k))setMod(mid,'rm',k,true);else setMod(mid,'add',k,null)}
+function addAro(mid,a,w){const k=kOf(a);if(BY[mid].s.some(r=>kOf(r[0])===k)){setMod(mid,'rm',k,null);if(w!=null&&w!==ORIG[mid][k])setPeso(mid,k,w)}else{setMod(mid,'add',k,a);setPeso(mid,k,w)}}
 function drawContagens(){
  const l=sorted();
  $('#clist').innerHTML='<thead><tr><th>Contagem</th><th>Data</th><th>Situação</th><th>Alianças</th><th>Modelos</th><th></th></tr></thead><tbody>'+l.map(c=>{const T=S.loaded[c.id]?countTot(c):null;return `<tr><td><b>${esc(c.nome)}</b></td><td>${c.fixa?'julho/2026':esc(fdate(c.data))}</td><td><span class="pill ${c.fixa?'':esc(c.status)}">${c.fixa?'planilha':c.status==='enviada'?'enviada':'aberta'}</span></td><td>${T?fmt(T.t):'…'}</td><td>${T?T.n+' de '+CAT.length:'…'}</td><td><div class="row-acts"><button class="btn" data-open="${esc(c.id)}">${c.id===P.cid?'Aberta agora':'Abrir'}</button>${c.fixa?'':`<button class="btn" data-del="${esc(c.id)}">Excluir</button>`}</div></td></tr>`}).join('')+'</tbody>';
@@ -510,7 +542,7 @@ async function newCount(nome,data){
 }
 async function setStatus(c,st){
  const n={...c};delete n.id;n.status=st;
- if(st==='enviada'){const w={};CAT.forEach(m=>{w[m.id]={};m.s.forEach(s=>{const k=kOf(s[0]);w[m.id][k]=curW(m.id,k)})});n.pesos=w;n.enviada=Date.now()}else{delete n.pesos;delete n.enviada}
+ if(st==='enviada'){const w={};CAT.forEach(m=>{w[m.id]={};sizesFor(c,m.id).forEach(s=>{const k=kOf(s[0]);w[m.id][k]=curW(m.id,k)})});n.pesos=w;n.enviada=Date.now()}else{delete n.pesos;delete n.enviada}
  S.counts[c.id]={...n,id:c.id};
  if(mode==='db'){flushAll();try{await db.doc('contagens/'+c.id).set(n)}catch(e){fail(e)}}else saveLocal();
  refresh();
@@ -530,41 +562,64 @@ async function saveFile(name,data,msgEl){
 async function excel(){
  const c=cur(),msg=$('#rmsg');if(!c)return;msg.textContent='Montando o Excel…';
  try{if(!window.XLSX)await loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js')}catch{msg.textContent='Não consegui carregar o gerador de Excel. Confira a internet.';return}
- const pv=loadedPrev(c),T=countTot(c);
- const AROS=[...new Set(CAT.flatMap(m=>m.s.map(s=>s[0])))].sort((a,b)=>a-b);
- const feitos=CAT.filter(m=>modOf(c,m.id).done),faltam=CAT.filter(m=>!modOf(c,m.id).done).map(m=>m.name);
- const sub=c.fixa?'Contagem da planilha':`Contagem de ${fdate(c.data)} · ${fmt(T.t)} alianças`;
- const grade=(titulo,val,lista)=>{const a=[[`${titulo} — ${c.nome}`],[sub],[],['Modelo',...AROS,'Total']];const soma=AROS.map(()=>0);let st=0;
-  for(const m of lista){const tem=new Set(m.s.map(s=>s[0]));let t=0;const r=[m.name,...AROS.map((ar,i)=>{if(!tem.has(ar))return '';const v=val(m,kOf(ar));t+=v;soma[i]+=v;return v})];st+=t;r.push(t);a.push(r)}
-  a.push(['Total',...soma,st]);return a};
- const X=window.XLSX,wb=X.utils.book_new();
- const VERDE='0E3B2E',OURO='FBEFCC',ROSA='FFE0E8',CINZA='F2F6F3',bd={style:'thin',color:{rgb:'D5DDD8'}},borda={top:bd,bottom:bd,left:bd,right:bd};
- const sh=(a,w,mg,o={})=>{const s=X.utils.aoa_to_sheet(a);s['!cols']=w.map(n=>({wch:n}));if(mg)s['!merges']=mg;
-  const hr=o.hr??0,nc=a[hr]?.length||0,n0=o.grade?1:2;
-  a.forEach((row,r)=>row.forEach((v,ci)=>{const cell=s[X.utils.encode_cell({r,c:ci})];if(!cell)return;const st={font:{name:'Calibri',sz:11},alignment:{vertical:'center'}};
-   if(o.grade&&r===0){st.font={name:'Calibri',sz:15,bold:true,color:{rgb:VERDE}}}
-   else if(o.grade&&r===1){st.font={name:'Calibri',sz:11,italic:true,color:{rgb:'5B6A63'}}}
-   else if(r===hr){st.font={name:'Calibri',sz:11,bold:true,color:{rgb:'FFFFFF'}};st.fill={fgColor:{rgb:VERDE}};st.alignment={horizontal:ci<n0?'left':'center',vertical:'center'};st.border=borda}
-   else if(r>hr&&ci<nc&&(!o.grade||r<=o.fim)){st.border=borda;if(ci>=n0&&o.grade)st.alignment={horizontal:'center',vertical:'center'};
-    if(o.grade&&r===o.fim){st.font={name:'Calibri',sz:11,bold:true};st.fill={fgColor:{rgb:CINZA}}}
-    else if(o.grade&&ci===nc-1){st.font={name:'Calibri',sz:11,bold:true};st.fill={fgColor:{rgb:OURO}}}
-    else if(o.zero&&ci>=n0&&v===0){st.fill={fgColor:{rgb:ROSA}};st.font={name:'Calibri',sz:11,bold:true,color:{rgb:'9B1C3A'}}}
-    else if(o.ped&&ci>=n0&&typeof v==='number'&&v>0){st.fill={fgColor:{rgb:OURO}};st.font={name:'Calibri',sz:11,bold:true}}
-    if(o.dif!=null&&ci===o.dif&&typeof v==='number'&&v<0)st.font={name:'Calibri',sz:11,color:{rgb:'9B1C3A'}}}
-   cell.s=st}));
-  return s};
- const wg=[24,...AROS.map(()=>5),8],mg=[{s:{r:0,c:0},e:{r:0,c:AROS.length+1}},{s:{r:1,c:0},e:{r:1,c:AROS.length+1}}];
- const est=grade('Estoque de alianças',(m,k)=>rowOf(c,m.id,k).tot,feitos);
- if(faltam.length)est.push([],['Ainda não contados: '+faltam.join(', ')]);
- X.utils.book_append_sheet(wb,sh(est,wg,mg,{grade:1,hr:3,fim:4+feitos.length,zero:1}),'Estoque');
- const comPed=feitos.filter(m=>modOf(c,m.id).ped>0);
- X.utils.book_append_sheet(wb,sh(comPed.length?grade('Pedido',(m,k)=>rowOf(c,m.id,k).p||0,comPed).map(r=>r.map(v=>v===0?'':v)):[[`Pedido — ${c.nome}`],['Nenhum pedido preenchido nesta contagem.']],wg,mg,comPed.length?{grade:1,hr:3,fim:4+comPed.length,ped:1}:{grade:1,hr:9}),'Pedido');
- const res=[['Modelo','Categoria','Total em estoque'].concat(pv?[pv.nome,'Diferença']:[],['Pedido'])];
- for(const m of feitos){const md=modOf(c,m.id),y=pv?modOf(pv,m.id).tot:null;res.push([m.name,m.cat,md.tot].concat(pv?[y,md.tot-y]:[],[md.ped||'']))}
- X.utils.book_append_sheet(wb,sh(res,[26,16,16].concat(pv?[18,11]:[],[8]),null,{dif:pv?4:null}),'Por modelo');
- const det=[['Categoria','Modelo','Aro','Peso médio (g)','Peso estoque (g)','Peso caixa (g)','Pacotes estoque','Pacotes caixa','Avulsas','Qtd estoque','Qtd caixa','Total','Pedido']];
- for(const m of feitos)for(const s of m.s){const k=kOf(s[0]),x=rowOf(c,m.id,k);det.push([m.cat,m.name,s[0],x.w,x.r.e??'',x.r.x??'',Array.isArray(x.r.eL)?x.r.eL.join(' + '):'',Array.isArray(x.r.xL)?x.r.xL.join(' + '):'',x.r.u??'',x.qe,x.qx,x.tot,x.p||''])}
- X.utils.book_append_sheet(wb,sh(det,[14,24,6,13,15,13,16,16,9,11,10,8,8]),'Detalhe da pesagem');
+ const pv=loadedPrev(c),X=window.XLSX,wb=X.utils.book_new();
+ const VERDE='0E3B2E',bd={style:'thin',color:{rgb:'C9D3CD'}},B={top:bd,bottom:bd,left:bd,right:bd};
+ const F=(o={})=>({name:'Calibri',sz:11,...o}),A=(h='center')=>({horizontal:h,vertical:'center'});
+ const box=(font,fill,h)=>({font:F(font),alignment:A(h),border:B,...(fill?{fill:{fgColor:{rgb:fill}}}:{})});
+ const ST={tit:{font:F({sz:15,bold:true,color:{rgb:VERDE}})},sub:{font:F({italic:true,color:{rgb:'5B6A63'}})},
+  mod:box({sz:12,bold:true,color:{rgb:'FFFFFF'}},VERDE,'left'),hd:box({bold:true,color:{rgb:VERDE}},'DCE7E1'),
+  aro:box({bold:true}),est:box({}),zero:box({bold:true,color:{rgb:'9B1C3A'}},'FFE0E8'),nc:box({italic:true,color:{rgb:'8A9A92'}},'F7F7F7'),
+  ped:box({bold:true},'FFF6DC'),totl:box({bold:true},'F2F6F3','left'),tot:box({bold:true},'F2F6F3'),totp:box({bold:true},'F5DFA0'),
+  txt:box({},null,'left'),num:box({}),neg:box({color:{rgb:'9B1C3A'}})};
+ const RC=(r,ci)=>X.utils.encode_cell({r,c:ci});
+ const put=(s,r,ci,v,st,f)=>{const cell=v==null||v===''?{t:'s',v:''}:typeof v==='number'?{t:'n',v}:{t:'s',v:String(v)};if(f)cell.f=f;if(st)cell.s=st;s[RC(r,ci)]=cell};
+ const fin=(s,R,C,name)=>{s['!ref']=X.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(R-1,0),c:Math.max(C-1,0)}});X.utils.book_append_sheet(wb,s,name)};
+ const q=n=>"'"+n.replace(/'/g,"''")+"'";
+ const quando=c.fixa?'Contagem da planilha (julho/2026)':'Contagem de '+fdate(c.data);
+ const TOT={};
+ /* uma aba por categoria; cada modelo é um bloco Aro | Estoque | Pedido */
+ for(const cat of CATS){
+  const ms=CAT.filter(m=>m.cat===cat),s={},mg=[],W=ms.length*4-1;let maxR=0;
+  put(s,0,0,`Estoque de alianças — ${c.nome} · ${cat}`,ST.tit);mg.push({s:{r:0,c:0},e:{r:0,c:W-1}});
+  put(s,1,0,`${quando}. Na coluna Pedido, digite quantas alianças pedir de cada aro; o total do modelo soma sozinho.`,ST.sub);mg.push({s:{r:1,c:0},e:{r:1,c:W-1}});
+  ms.forEach((m,i)=>{const c0=i*4,md=modOf(c,m.id),done=md.done;let r=5;
+   put(s,3,c0,m.name+(done?'':' (não contado)'),ST.mod);put(s,3,c0+1,'',ST.mod);put(s,3,c0+2,'',ST.mod);mg.push({s:{r:3,c:c0},e:{r:3,c:c0+2}});
+   put(s,4,c0,'Aro',ST.hd);put(s,4,c0+1,'Estoque',ST.hd);put(s,4,c0+2,'Pedido',ST.hd);
+   for(const z of sizesFor(c,m.id)){const x=rowOf(c,m.id,kOf(z[0]));
+    put(s,r,c0,z[0],ST.aro);
+    if(done)put(s,r,c0+1,x.tot,x.tot===0?ST.zero:ST.est);else put(s,r,c0+1,'—',ST.nc);
+    put(s,r,c0+2,x.p||'',ST.ped);r++}
+   put(s,r,c0,'Total',ST.totl);
+   if(done&&r>5)put(s,r,c0+1,md.tot,ST.tot,`SUM(${RC(5,c0+1)}:${RC(r-1,c0+1)})`);else put(s,r,c0+1,done?md.tot:'—',ST.tot);
+   put(s,r,c0+2,md.ped,ST.totp,r>5?`SUM(${RC(5,c0+2)}:${RC(r-1,c0+2)})`:undefined);
+   TOT[m.id]=q(cat)+'!'+X.utils.encode_cell({r,c:c0+2}).replace(/^([A-Z]+)(\d+)$/,'$$$1$$$2');
+   maxR=Math.max(maxR,r+1)});
+  s['!merges']=mg;s['!cols']=Array.from({length:W},(_,i)=>({wch:[7,10,10,3][i%4]}));
+  s['!rows']=[{hpt:24},{hpt:18},{hpt:8},{hpt:22}];
+  fin(s,maxR,W,cat);
+ }
+ /* resumo: um modelo por linha; o pedido vem do total de cada bloco */
+ const s={},hd=['Modelo','Categoria','Em estoque'].concat(pv?[pv.nome,'Diferença']:[],['Pedido']),nc=hd.length;
+ put(s,0,0,`Resumo — ${c.nome}`,ST.tit);put(s,1,0,quando+'. O pedido de cada modelo é puxado das abas de cada categoria.',ST.sub);
+ hd.forEach((h,i)=>put(s,3,i,h,{...ST.mod,alignment:A(i<2?'left':'center')}));
+ let r=4,st=0,sp=0;
+ for(const m of CAT){const md=modOf(c,m.id),y=pv?modOf(pv,m.id).tot:null;
+  put(s,r,0,m.name,ST.txt);put(s,r,1,m.cat,ST.txt);
+  if(md.done){put(s,r,2,md.tot,ST.num);st+=md.tot}else put(s,r,2,'não contado',ST.nc);
+  if(pv){put(s,r,3,y,ST.num);if(md.done){const d=md.tot-y;put(s,r,4,d,d<0?ST.neg:ST.num)}else put(s,r,4,'',ST.num)}
+  put(s,r,nc-1,md.ped,ST.ped,TOT[m.id]);sp+=md.ped;r++}
+ put(s,r,0,'Total',ST.totl);put(s,r,1,'',ST.tot);put(s,r,2,st,ST.tot,`SUM(C5:C${r})`);
+ if(pv){put(s,r,3,'',ST.tot);put(s,r,4,'',ST.tot)}
+ const pc=X.utils.encode_col(nc-1);put(s,r,nc-1,sp,ST.totp,`SUM(${pc}5:${pc}${r})`);
+ s['!cols']=[26,16,12].concat(pv?[20,11]:[],[10]).map(w=>({wch:w}));s['!merges']=[{s:{r:0,c:0},e:{r:0,c:nc-1}},{s:{r:1,c:0},e:{r:1,c:nc-1}}];
+ fin(s,r+1,nc,'Resumo');
+ /* detalhe da pesagem, para conferência */
+ const d={},dh=['Categoria','Modelo','Aro','Peso médio (g)','Peso estoque (g)','Peso caixa (g)','Pacotes estoque','Pacotes caixa','Avulsas','Qtd estoque','Qtd caixa','Total'];
+ dh.forEach((h,i)=>put(d,0,i,h,{...ST.mod,alignment:A(i<2?'left':'center')}));r=1;
+ for(const m of CAT){if(!modOf(c,m.id).done)continue;for(const z of sizesFor(c,m.id)){const x=rowOf(c,m.id,kOf(z[0]));
+  [m.cat,m.name,z[0],x.w??'',x.r.e??'',x.r.x??'',Array.isArray(x.r.eL)?x.r.eL.join(' + '):'',Array.isArray(x.r.xL)?x.r.xL.join(' + '):'',x.r.u??'',x.qe,x.qx,x.tot].forEach((v,i)=>put(d,r,i,v,i<2?ST.txt:ST.num));r++}}
+ d['!cols']=[14,24,6,13,15,13,16,16,9,11,10,8].map(w=>({wch:w}));
+ fin(d,r,dh.length,'Detalhe da pesagem');
  const out=X.write(wb,{bookType:'xlsx',type:'array'});
  await saveFile('Estoque alianças - '+c.nome.replace(/[\\/:*?"<>|]/g,'-')+'.xlsx',new Blob([out]),msg);
 }
@@ -575,7 +630,7 @@ async function backup(){
   if(mode==='db'){const s=await db.collection('itens').get();s.docs.forEach(d=>{const v=d.data()||{};if(counts[v.c]&&BY[v.m])(items[v.c]||(items[v.c]={}))[v.m]={rows:clone(v.rows||{}),ok:!!v.ok}})}
   else for(const id in counts)items[id]=S.items[id]||{};
  }catch{msg.textContent='Não consegui ler tudo do banco de dados. Tente de novo.';return}
- const txt=JSON.stringify({app:'estoque-aliancas',versao:1,exportado:new Date().toISOString(),counts,items,pesos:S.pesos},null,1);
+ const txt=JSON.stringify({app:'estoque-aliancas',versao:1,exportado:new Date().toISOString(),counts,items,pesos:S.pesos,mods:S.mods},null,1);
  await saveFile('backup-estoque-aliancas-'+today()+'.json',txt,msg);
 }
 let restoreData=null;
@@ -585,7 +640,9 @@ async function restore(){
   for(const [id,c] of Object.entries(d.counts||{})){if(id===JUL||!okId(id)||!c||typeof c!=='object')continue;const n={nome:String(c.nome||'Contagem').slice(0,60),data:String(c.data||today()).slice(0,10),criado:+c.criado||Date.now(),status:c.status==='enviada'?'enviada':'aberta'};if(c.pesos&&typeof c.pesos==='object')n.pesos=c.pesos;
    S.counts[id]={...n,id};S.loaded[id]=1;if(mode==='db')await db.doc('contagens/'+id).set(n)}
   for(const [cid,ms] of Object.entries(d.items||{})){if(!S.counts[cid]||cid===JUL)continue;for(const [mid,v] of Object.entries(ms||{})){if(!BY[mid])continue;const rows=v&&typeof v.rows==='object'?v.rows:{};(S.items[cid]||(S.items[cid]={}))[mid]={rows,ok:!!v.ok};if(mode==='db'){await db.doc('itens/'+cid+'__'+mid).set({c:cid,m:mid,ok:!!v.ok,rows});EX.add('itens/'+cid+'__'+mid)}}}
-  for(const [mid,w] of Object.entries(d.pesos||{})){if(!BY[mid]||!w||typeof w!=='object')continue;S.pesos[mid]=w;if(mode==='db'){await db.doc('pesos/'+mid).set({w});EX.add('pesos/'+mid)}}
+  const okMap=o=>o&&typeof o==='object'&&!Array.isArray(o)?o:{};
+  for(const mid of new Set([...Object.keys(d.pesos||{}),...Object.keys(d.mods||{})])){if(!BY[mid])continue;const w=okMap(d.pesos?.[mid]),md=okMap(d.mods?.[mid]);S.pesos[mid]=w;S.mods[mid]={rm:okMap(md.rm),add:okMap(md.add)};
+   if(mode==='db'){await db.doc('pesos/'+mid).set(fullPeso(mid)());EX.add('pesos/'+mid)}}
   if(mode!=='db')saveLocal();msg.textContent='Backup restaurado.';refresh();
  }catch(e){fail(e);msg.textContent='A restauração parou no meio. Tente de novo.'}
 }
@@ -593,7 +650,7 @@ async function restore(){
 /* ---------- eventos ---------- */
 document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)});
 $('#selC').addEventListener('change',e=>{P.cid=e.target.value;savePrefs();subItems()});
-$('#picker').addEventListener('click',e=>{const a=e.target.closest('[data-cat]'),b=e.target.closest('[data-mid]');
+$('#picker').addEventListener('click',e=>{if(e.target.closest('[data-cat],[data-mid]'))$('#pMsg').textContent='';const a=e.target.closest('[data-cat]'),b=e.target.closest('[data-mid]');
  if(a){P.cat=a.dataset.cat;P.mid=CAT.find(m=>m.cat===P.cat).id;savePrefs();refresh()}
  if(b){P.mid=b.dataset.mid;savePrefs();refresh()}});
 const step=d=>{const i=CAT.indexOf(BY[P.mid])+d;if(CAT[i]){P.mid=CAT[i].id;P.cat=CAT[i].cat;savePrefs();refresh();$('#mName').scrollIntoView({block:'start'})}};
@@ -623,6 +680,18 @@ ptb.addEventListener('click',e=>{const b=e.target.closest('[data-reset]');if(!b)
 ptb.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('[data-pw]'))return;e.preventDefault();const n=e.target.closest('tr').nextElementSibling?.querySelector('[data-pw]');if(n)n.focus();else e.target.blur()});
 ptb.addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
 ptb.addEventListener('focusout',()=>setTimeout(drawPesos,0));
+ptb.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b||b.disabled)return;
+ if(b.dataset.sure){const k=b.dataset.rm;rmAro(P.mid,k);$('#pMsg').textContent=`Aro ${fmtA(aOf(k))} excluído de ${BY[P.mid].name}. Contagens que já têm peso nesse aro continuam mostrando o número.`;refresh()}
+ else{b.dataset.sure=1;b.textContent='Confirmar exclusão';b.classList.add('danger');setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='Excluir aro';b.classList.remove('danger')}},4000)}});
+$('#pGone').addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(!b||b.disabled)return;setMod(P.mid,'rm',b.dataset.back,null);$('#pMsg').textContent='Aro '+fmtA(aOf(b.dataset.back))+' de volta ao modelo.';refresh()});
+$('#fAro').addEventListener('submit',e=>{e.preventDefault();if(!mode||ro)return;const msg=$('#pMsg'),ia=$('#aAro'),iw=$('#aPeso');
+ const a=parse(ia.value),w=parse(iw.value);
+ if(a==null||a===undefined||a<=0||a>60||Math.round(a*2)!==a*2){msg.textContent='Aro inválido. Use números como 14 ou 13,5.';ia.focus();return}
+ const k=kOf(a),orig=BY[P.mid].s.some(r=>kOf(r[0])===k);
+ if(sizesOf(P.mid).some(r=>kOf(r[0])===k)){msg.textContent=`O aro ${fmtA(a)} já existe neste modelo. Para mudar o peso, use a tabela acima.`;return}
+ if(!orig&&(w==null||w===undefined||w<=0)){msg.textContent='Informe o peso médio de uma aliança desse aro, em gramas.';iw.focus();return}
+ if(w===undefined||w===0){msg.textContent='Peso médio inválido.';iw.focus();return}
+ addAro(P.mid,a,w);ia.value='';iw.value='';msg.textContent=`Aro ${fmtA(a)} ${orig?'de volta':'adicionado'} em ${BY[P.mid].name}.`;refresh()});
 $('#wMode').addEventListener('change',()=>{const c=cur();if(c)$('#wa').value=waText(c,$('#wMode').value)});
 $('#bCopy').addEventListener('click',async()=>{const t=$('#wa').value,msg=$('#rmsg');try{await navigator.clipboard.writeText(t);msg.textContent='Texto copiado. Agora é só colar na conversa com o Bruno.'}catch{const a=$('#wa');a.focus();a.select();msg.textContent='Não consegui copiar sozinho: o texto está selecionado, use Copiar do seu aparelho.'}});
 $('#bXls').addEventListener('click',excel);

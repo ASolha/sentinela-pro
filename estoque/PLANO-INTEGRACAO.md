@@ -78,3 +78,11 @@ Gravar uma célula sem pisar na edição de outra pessoa no mesmo modelo: `updat
 - 6mm Friso (aros 14–35) e Senhor dos Anéis preto (aros 18–35): fórmula dividia pelo peso da linha de baixo.
   Os pesos que a fórmula usava no 6mm Friso são idênticos aos do 6mm Reta — **confirmar qual é o certo**.
 - 4mm Chan Pedra e 4mm Reta Pedra, aro 26: peso médio = 1 g (parece provisório).
+
+## Aros por modelo (editável)
+
+A lista de aros de cada modelo pode mudar (excluir um aro, como o 13,5 da 4mm Original Pedra, ou adicionar um novo com seu peso médio). Na página isso fica no mesmo documento dos pesos: `pesos/<modelo>` = `{w: {aro: peso}, rm: {aro: true}, add: {aro: número}}`. Na migração para o Supabase, `estoque_pesos` ganha duas colunas jsonb: `removidos` e `adicionados`. Contagens que já têm peso num aro excluído continuam mostrando esse aro (riscado), para nenhum total mudar.
+
+## Excel para o Bruno
+
+Uma aba por categoria; cada modelo é um bloco Aro | Estoque | Pedido. O Bruno digita o Pedido e o total do bloco soma por fórmula. A aba Resumo puxa o total de pedido de cada bloco. Por último vem "Detalhe da pesagem", para conferência.
