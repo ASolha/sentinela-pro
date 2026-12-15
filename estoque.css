@@ -110,7 +110,15 @@ p.lead { max-width: 75ch; margin: 4px 0; color: var(--fg-muted); font-size: 13px
 }
 .chip:hover { background: var(--bg-hover); }
 .chip small { font-size: 12px; font-weight: 400; color: var(--fg-subtle); }
-.chip.ok small::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
+/* "conferido" = ✓ verde (não bolinha), para quem não conhece o sistema entender de cara.
+   Chip com ✓ cinza = só o estoque ou só a caixa conferidos. */
+:root { --ck: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
+.chk-ico, .chip.ok small::before, .chip.half small::before, .btn[aria-pressed='true']::before, .thc::before, .plist tr.full .lnk::before {
+  content: ''; display: inline-block; flex: none; width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px;
+  background: var(--ok); -webkit-mask: var(--ck) center / contain no-repeat; mask: var(--ck) center / contain no-repeat;
+}
+.chip.half small::before { background: var(--fg-subtle); }
+.chip[aria-pressed='true'].ok small::before { background: var(--ok); }
 .chip[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .chip[aria-pressed='true'] small { color: inherit; opacity: 0.75; }
 #cats .chip { height: 28px; font-size: 12.5px; border-color: transparent; background: var(--bg-muted); color: var(--fg-muted); }
@@ -199,7 +207,7 @@ td:hover > .pk .plus { visibility: visible; }
 .btn:hover { background: var(--bg-hover); }
 .btn.pri { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .btn.pri:hover { background: var(--primary-hover); }
-.btn[aria-pressed='true']::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.btn[aria-pressed='true']::before { margin-right: 0; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .btn.danger { color: var(--alert); border-color: var(--alert-solid); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
@@ -266,3 +274,40 @@ textarea {
 .es-signin__title { margin-bottom: 8px; font-size: 16px; font-weight: 600; color: var(--fg); }
 
 @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
+
+/* ---------- Contar: conferência de estoque e de caixa ---------- */
+.oks { display: flex; flex-wrap: wrap; gap: 8px; }
+.thc { margin-left: 8px; font-weight: 400; color: var(--fg-muted); }
+
+/* ---------- Painel: o que falta conferir ---------- */
+#v-painel .kpis { margin: 14px 0 8px; }
+.who { margin: 0 0 14px; font-size: 12.5px; color: var(--fg-muted); }
+.who i, .plist i { margin-left: 5px; font-style: normal; font-size: 12px; color: var(--fg-subtle); }
+.pfil { padding-bottom: 10px; }
+.pfil .chip { height: 28px; font-size: 12.5px; border-color: transparent; background: var(--bg-muted); color: var(--fg-muted); }
+.pfil .chip[aria-pressed='true'] { background: var(--bg); border-color: var(--border-strong); color: var(--fg); }
+.plist { font-size: 13px; }
+.plist td, .plist th { padding: 7px 12px; }
+.plist th.num, .plist td.num { text-align: right; width: 90px; }
+.plist tr.pcat td { padding: 16px 12px 6px; font-size: 12px; font-weight: 500; color: var(--fg-subtle); background: var(--bg-page); }
+.plist tbody tr:not(.pcat):hover td { background: var(--row-hov); }
+.plist .lnk { padding: 0; border: 0; background: none; font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
+.plist .lnk:hover { text-decoration: underline; }
+.plist .no { color: var(--fg-subtle); }
+.plist td.last { color: var(--fg-muted); }
+.cf { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.cf input { width: 16px; height: 16px; margin: 0; accent-color: var(--ok); cursor: pointer; }
+.cf input:disabled { cursor: default; }
+
+/* Configurações: escolha entre Modelos e pesos e Histórico (sub-aba sublinhada, diferente dos chips de categoria) */
+#cfgnav { gap: 22px; margin: 12px 0 14px; padding: 0; border-bottom: 1px solid var(--border); }
+#cfgnav .chip { height: 32px; padding: 0 1px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; font-size: 13.5px; font-weight: 500; color: var(--fg-muted); }
+#cfgnav .chip:hover { color: var(--fg); }
+#cfgnav .chip[aria-pressed='true'] { color: var(--fg); border-bottom-color: var(--fg); background: none; }
+
+/* Modelos e pesos: adicionar / excluir modelo */
+.newc label.sm { flex: 0 1 90px; }
+#v-pesos .mhead { flex-direction: row-reverse; }
+#cfgnav #mdOpen { margin-left: auto; align-self: center; height: 30px; font-size: 12.5px; }
+#mdOpen[aria-expanded='true'] { border-color: var(--border-strong); background: var(--bg-hover); }
+#modBox .newc { margin-top: 8px; }

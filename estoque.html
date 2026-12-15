@@ -21,18 +21,43 @@
     </header>
 
     <nav class="tabs" aria-label="Seções">
-      <button type="button" data-tab="contar">Contar</button>
-      <button type="button" data-tab="resumo">Resumo p/ Bruno</button>
-      <button type="button" data-tab="pesos">Modelos e pesos</button>
-      <button type="button" data-tab="contagens">Contagens e backup</button>
+      <button type="button" data-tab="painel">Painel</button>
+      <button type="button" data-tab="contar">Contagem</button>
+      <button type="button" data-tab="resumo">Para envio</button>
+      <button type="button" data-tab="config">Configurações</button>
     </nav>
 
     <main>
       <p class="note" id="note"></p>
+      <div class="chips pfil hide" id="cfgnav" aria-label="Configurações">
+        <button type="button" class="chip" data-sub="pesos">Modelos e pesos</button>
+        <button type="button" class="chip" data-sub="contagens">Histórico</button>
+        <button type="button" class="btn" id="mdOpen" aria-expanded="false" aria-controls="mdPanel">+ Adicionar modelo</button>
+      </div>
+      <div id="modBox" class="hide">
+        <div id="mdPanel" hidden>
+          <p class="lead">Para um modelo que não está na lista. Ele aparece para toda a equipe, em todas as contagens. Depois de criar, preencha o peso médio de cada aro na tabela.</p>
+          <form class="newc" id="fMod">
+            <label>Nome do modelo<input id="mdNome" maxlength="60" autocomplete="off" placeholder="ex.: 5mm Reta" /></label>
+            <label>Categoria<input id="mdCat" list="mdCats" maxlength="40" autocomplete="off" placeholder="escolha ou escreva uma nova" /></label>
+            <datalist id="mdCats"></datalist>
+            <label class="sm">Do aro<input id="mdDe" inputmode="numeric" maxlength="2" value="10" /></label>
+            <label class="sm">Até o aro<input id="mdAte" inputmode="numeric" maxlength="2" value="35" /></label>
+            <button class="btn pri">Adicionar modelo</button>
+          </form>
+        </div>
+        <p class="banner" id="mdMsg" role="status"></p>
+      </div>
       <div id="picker">
         <div class="chips" id="cats" aria-label="Categoria"></div>
         <div class="chips" id="mods" aria-label="Modelo"></div>
       </div>
+
+      <section id="v-painel" class="hide">
+        <div id="phead"></div>
+        <div class="chips pfil" id="pfil"></div>
+        <table class="clist plist" id="plist"></table>
+      </section>
 
       <section id="v-contar">
         <div class="banner" id="banner"></div>
@@ -47,7 +72,10 @@
         <table class="grid" id="tbl"><thead id="th"></thead><tbody id="tb"></tbody><tfoot id="tf"></tfoot></table>
         <div class="navm">
           <button type="button" class="btn" id="prevM">← Anterior</button>
-          <button type="button" class="btn" id="okM" aria-pressed="false">Modelo conferido</button>
+          <span class="oks">
+            <button type="button" class="btn" id="okE" aria-pressed="false">Estoque conferido</button>
+            <button type="button" class="btn" id="okX" aria-pressed="false">Caixa conferida</button>
+          </span>
           <label class="chk"><input type="checkbox" id="showAv" />Unidades avulsas</label>
           <button type="button" class="btn pri" id="nextM">Próximo modelo →</button>
         </div>
@@ -56,18 +84,15 @@
       <section id="v-resumo" class="hide">
         <div id="rhead"></div>
         <div class="actions">
-          <select id="wMode" aria-label="Tipo de texto"><option value="full">Texto com o estoque completo</option><option value="ped">Texto só com o pedido</option></select>
-          <button type="button" class="btn pri" id="bCopy">Copiar texto para WhatsApp</button>
-          <button type="button" class="btn" id="bXls">Baixar Excel</button>
+          <button type="button" class="btn pri" id="bXls">Baixar Excel</button>
           <button type="button" class="btn" id="bSent"></button>
         </div>
         <p class="msg" id="rmsg" role="status"></p>
-        <textarea id="wa" rows="7" readonly aria-label="Texto para enviar"></textarea>
         <div id="rmods"></div>
       </section>
 
       <section id="v-pesos" class="hide">
-        <div class="mhead"><div><h2 id="pName"></h2><p class="lead">Aros que o modelo tem e o peso médio de uma aliança de cada aro, em gramas (é o número que divide o peso da balança). Mudar aqui vale para as contagens abertas; contagens enviadas guardam os pesos da época.</p></div></div>
+        <div class="mhead"><button type="button" class="btn hide" id="delMod">Excluir este modelo</button><div><h2 id="pName"></h2><p class="lead">Aros que o modelo tem e o peso médio de uma aliança de cada aro, em gramas (é o número que divide o peso da balança). Mudar aqui vale para as contagens abertas; contagens enviadas guardam os pesos da época.</p></div></div>
         <p class="note" id="pNote"></p>
         <table class="grid" id="ptbl"><thead><tr><th>Aro</th><th>Peso médio (g)</th><th>Na planilha</th><th>Ref.</th><th></th></tr></thead><tbody id="ptb"></tbody></table>
         <p class="gonel" id="pGone"></p>
@@ -80,7 +105,7 @@
       </section>
 
       <section id="v-contagens" class="hide">
-        <h2>Contagens</h2>
+        <h2>Histórico</h2>
         <form class="newc" id="fNew">
           <label>Nome da contagem<input id="nNome" required maxlength="60" /></label>
           <label>Data<input id="nData" type="date" required /></label>
